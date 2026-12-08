@@ -1,4 +1,5 @@
 import { Platform, StyleSheet, Text, View } from 'react-native';
+import Constants from 'expo-constants';
 import { AppleMaps, GoogleMaps } from 'expo-maps';
 import { colors } from './ui';
 
@@ -31,6 +32,19 @@ export function ZoneMap({ latitude, longitude, radius, zoom = 16, onPick, height
         uiSettings={{ myLocationButtonEnabled: true }}
         onMapClick={onMapClick}
       />
+    );
+  } else if (Platform.OS === 'android' && !Constants.expoConfig?.extra?.androidMapsEnabled) {
+    // No Google Maps key in this build: show the zone without a map instead of crashing.
+    map = (
+      <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', padding: 20 }]}>
+        <Text style={{ fontSize: 34 }}>📍</Text>
+        <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text, marginTop: 6 }}>
+          {latitude.toFixed(5)}, {longitude.toFixed(5)}
+        </Text>
+        <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 6 }}>
+          Set the place with "Use my location" or by searching an address. The map needs a Google Maps key (see README).
+        </Text>
+      </View>
     );
   } else if (Platform.OS === 'android') {
     map = (

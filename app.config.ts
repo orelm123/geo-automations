@@ -37,9 +37,8 @@ const config: ExpoConfig = {
       backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png',
     },
-    config: {
-      googleMaps: { apiKey: ANDROID_MAPS_API_KEY },
-    },
+    // Without a key, Google Maps would crash the app, so the map is only enabled when one is set.
+    ...(ANDROID_MAPS_API_KEY ? { config: { googleMaps: { apiKey: ANDROID_MAPS_API_KEY } } } : {}),
     permissions: ['SEND_SMS'],
     predictiveBackGestureEnabled: false,
   },
@@ -69,6 +68,7 @@ const config: ExpoConfig = {
   ],
   owner: 'orelm123',
   extra: {
+    androidMapsEnabled: Boolean(ANDROID_MAPS_API_KEY),
     eas: { projectId: process.env.EAS_PROJECT_ID ?? '422caf1b-d7ac-4499-8484-5e95f8d48db0' },
   },
 };
