@@ -1,0 +1,84 @@
+import * as Notifications from 'expo-notifications';
+import * as Linking from 'expo-linking';
+import * as IntentLauncher from 'expo-intent-launcher';
+import * as SMS from 'expo-sms';
+import { Platform } from 'react-native';
+import { updateLogResult } from './storage';
+
+export const CHANNEL_ID = 'automations';
+
+/** What to do when the user taps a "one tap" notification. */
+export type TapAction =
+  | { kind: 'openUrl'; url: string }
+  | { kind: 'openApp'; androidPackage?: string; url?: string }
+  | { kind: 'smsCompose'; to: string; body: string };
+
+type TapData = { tap?: TapAction; logId?: string; resultIndex?: number };
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
+
+export async function setupNotificationChannel() {
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+      name: 'Automations',
+      importance: Notifications.AndroidImportance.HIGH,
+      vibrationPattern: [0, 200, 100, 200],
+    });
+  }
+}
+
+export async function showNotification(title: string, body: string, data: TapData = {}) {
+  await Notifications.scheduleNotificationAsync({
+    content: { title, body, data, sound: true },
+    trigger: Platform.OS === 'android' ? { channelId: CHANNEL_ID } : null,
+  });
+}
+
+async function performTap(tap: TapAction) {
+  switch (tap.kind) {
+    case 'openUrl':
+      await Linking.openURL(tap.url);
+      return;
+    case 'openApp':
+      if (Platform.OS === 'android' && tap.androidPackage) {
+        IntentLauncher.openApplication(tap.androidPackage);
+        return;
+      }
+      if (tap.url) await Linking.openURL(tap.url);
+      return;
+    case 'smsCompose':
+      await SMS.sendSMSAsync([tap.to], tap.body);
+      return;
+  }
+}
+
+const handled = new Set<string>();
+
+export async function handleNotificationResponse(response: Notifications.NotificationResponse | null) {
+  if (!response) return;
+  if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+  const id = response.notification.request.identifier;
+  if (handled.has(id)) return;
+  handled.add(id);
+  const data = response.notification.request.content.data as TapData;
+  if (!data?.tap) return;
+  try {
+    await performTap(data.tap);
+    if (data.logId != null && data.resultIndex != null) {
+      updateLogResult(data.logId, data.resultIndex, { status: 'sent', detail: 'Opened from notification' });
+    }
+  } catch (e) {
+    if (data.logId != null && data.resultIndex != null) {
+      updateLogResult(data.logId, data.resultIndex, { status: 'failed', detail: String(e) });
+    }
+  } finally {
+    Notifications.clearLastNotificationResponse();
+  }
+}
