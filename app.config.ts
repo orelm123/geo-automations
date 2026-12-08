@@ -67,8 +67,9 @@ const config: ExpoConfig = {
     ],
     ['@react-native-google-signin/google-signin', { iosUrlScheme }],
   ],
+  owner: 'orelm123',
   extra: {
-    eas: { projectId: process.env.EAS_PROJECT_ID },
+    eas: { projectId: process.env.EAS_PROJECT_ID ?? '422caf1b-d7ac-4499-8484-5e95f8d48db0' },
   },
 };
 
