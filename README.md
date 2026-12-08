@@ -87,6 +87,26 @@ For an app that works on its own without your computer, build the `preview` prof
 npx eas-cli@latest build --profile preview --platform android   # or ios
 ```
 
+## Test on your PC (Windows) without rebuilding
+
+Build once, then every code change shows up in seconds. You only rebuild when native settings change (permissions, new native packages, API keys).
+
+1. Install [Android Studio](https://developer.android.com/studio). Open it, then **More Actions → Virtual Device Manager → Create device** (pick a Pixel with a "Google Play" system image) and press ▶ to start it.
+2. Build the development version once:
+   ```
+   set EAS_NO_VCS=1
+   npx eas-cli@latest build --profile development --platform android
+   ```
+3. Download the `.apk` from the link it prints and **drag it onto the emulator window** to install.
+4. In the project folder run `npx expo start`, then press **a**. The app opens in the emulator.
+5. After that, saving any code file reloads the app instantly. Press **r** in the terminal to reload by hand.
+
+**Fake a location:** in the emulator click **⋯ (Extended controls) → Location**, search a place or click the map, then **Set location**. Move it in and out of a zone to trigger arrive/leave (it can take up to a minute or two). The **Routes** tab can play a drive along a route.
+
+**What a PC can't fully test:** real SMS (the emulator has no SIM), WhatsApp (not installed), and real-world GPS timing. Use the **▶ Test these actions now** button on a zone to try actions immediately, and do the final check on the phone.
+
+The same development build also works on your phone: install it once, run `npx expo start`, and the phone loads your latest code over Wi‑Fi.
+
 ### 3. Inside the app (first run)
 
 Open **Settings** in the app and:
