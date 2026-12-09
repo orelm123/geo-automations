@@ -6,7 +6,7 @@ import * as Contacts from 'expo-contacts';
 import { canSendSmsDirectly, isAvailable as nativeHelpersAvailable } from '../../modules/device-actions/src';
 import { getLocationPermissions, requestLocationPermissions, syncGeofences } from '../lib/geofencing';
 import { setupNotificationChannel } from '../lib/notifications';
-import { colors, radius, type } from '../theme';
+import { colors, onColor, radius, type } from '../theme';
 import { t } from '../i18n';
 import { Icon, s } from './ui';
 
@@ -16,6 +16,9 @@ function PermissionRow({ row, last }: { row: Row; last: boolean }) {
   return (
     <Pressable
       onPress={row.ok ? undefined : row.onPress}
+      accessibilityRole={row.ok || !row.onPress ? undefined : 'button'}
+      accessibilityLabel={`${row.title}: ${row.status}`}
+      accessibilityHint={row.ok || !row.onPress ? undefined : t('allow')}
       style={[s.row, { paddingVertical: 14, borderBottomWidth: last ? 0 : 1, borderColor: colors.line }]}
     >
       <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: row.ok ? colors.arriveSoft : colors.warningSoft, alignItems: 'center', justifyContent: 'center', marginEnd: 12 }}>
@@ -29,7 +32,7 @@ function PermissionRow({ row, last }: { row: Row; last: boolean }) {
         <Icon name="checkmark-circle" size={22} color={colors.arrive} />
       ) : row.onPress ? (
         <View style={{ backgroundColor: colors.primary, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 7 }}>
-          <Text style={{ color: colors.white, fontWeight: '700', fontSize: 13 }}>{t('allow')}</Text>
+          <Text style={{ color: onColor(colors.primary), fontWeight: '700', fontSize: 13 }}>{t('allow')}</Text>
         </View>
       ) : null}
     </Pressable>
@@ -148,6 +151,8 @@ export function PermissionsPanel({ showBattery = true }: { showBattery?: boolean
           </View>
           <Text style={[type.small, { marginBottom: 10 }]}>{t('permBatteryText')}</Text>
           <Pressable
+            accessibilityRole="button"
+            hitSlop={10}
             onPress={() =>
               IntentLauncher.startActivityAsync(IntentLauncher.ActivityAction.IGNORE_BATTERY_OPTIMIZATION_SETTINGS).catch(() => Linking.openSettings())
             }

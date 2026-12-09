@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
+import { deleteAllUserData } from '../lib/deleteData';
 import { connectGmail, disconnectGmail, getConnectedGmail, isGmailConfigured } from '../lib/gmail';
 import { getSettings, updateSettings } from '../lib/storage';
 import { useStored } from '../lib/useStore';
@@ -59,6 +60,32 @@ export default function SettingsScreen() {
     }
   };
 
+  const confirmDeleteAll = () =>
+    Alert.alert(t('deleteAllConfirmTitle'), t('deleteAllConfirmText'), [
+      { text: t('cancel'), style: 'cancel' },
+      {
+        text: t('delete'),
+        style: 'destructive',
+        onPress: async () => {
+          setBusy(true);
+          try {
+            await deleteAllUserData();
+            setGmail(null);
+          } finally {
+            setBusy(false);
+          }
+          Alert.alert(t('deleteAllDone'));
+        },
+      },
+    ]);
+
+  const legalLinks: { icon: string; key: TranslationKey; href: '/terms' | '/privacy' | '/accessibility' | '/licenses' }[] = [
+    { icon: 'shield-checkmark-outline', key: 'privacyTitle', href: '/privacy' },
+    { icon: 'document-text-outline', key: 'settingsTerms', href: '/terms' },
+    { icon: 'accessibility-outline', key: 'a11yTitle', href: '/accessibility' },
+    { icon: 'code-slash-outline', key: 'licensesTitle', href: '/licenses' },
+  ];
+
   const how: { icon: string; key: TranslationKey }[] = [
     { icon: 'mail', key: 'howEmail' },
     { icon: 'chatbubble-ellipses', key: Platform.OS === 'android' ? 'howSmsAndroid' : 'howSmsIos' },
@@ -75,6 +102,8 @@ export default function SettingsScreen() {
           <Pressable
             key={l.code}
             onPress={() => chooseLanguage(l.code)}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: l.code === lang }}
             style={[s.row, { paddingVertical: 14, borderBottomWidth: i < LANGUAGES.length - 1 ? 1 : 0, borderColor: colors.line }]}
           >
             <Text style={[type.body, { flex: 1, fontWeight: l.code === lang ? '700' : '400' }]}>{l.name}</Text>
@@ -157,11 +186,26 @@ export default function SettingsScreen() {
         <Text style={type.body}>{t('settingsAboutText')}</Text>
         <Text style={[type.small, { marginTop: 8 }]}>{t('appName')} 1.2 · Map data © OpenFreeMap, © OpenMapTiles, © OpenStreetMap</Text>
       </View>
-      <Pressable onPress={() => router.push('/terms')} style={[s.card, s.row, { marginTop: 10 }]} accessibilityRole="link">
-        <Icon name="document-text-outline" size={20} color={colors.inkSoft} />
-        <Text style={[type.body, { flex: 1, marginStart: 12, fontWeight: '600' }]}>{t('settingsTerms')}</Text>
-        <Icon name={forwardChevron()} size={18} color={colors.muted} />
-      </Pressable>
+
+      <SectionLabel>{t('settingsPrivacy')}</SectionLabel>
+      <View style={[s.card, { paddingVertical: 4 }]}>
+        {legalLinks.map((l, i) => (
+          <Pressable
+            key={l.href}
+            onPress={() => router.push(l.href)}
+            accessibilityRole="link"
+            style={[s.row, { paddingVertical: 14, borderBottomWidth: i < legalLinks.length - 1 ? 1 : 0, borderColor: colors.line }]}
+          >
+            <Icon name={l.icon} size={20} color={colors.inkSoft} />
+            <Text style={[type.body, { flex: 1, marginStart: 12, fontWeight: '600' }]}>{t(l.key)}</Text>
+            <Icon name={forwardChevron()} size={18} color={colors.muted} />
+          </Pressable>
+        ))}
+      </View>
+      <View style={s.card}>
+        <Text style={[type.small, { marginBottom: 12 }]}>{t('deleteAllSub')}</Text>
+        <Button small variant="danger" icon="trash-outline" title={t('deleteAllTitle')} onPress={confirmDeleteAll} loading={busy} />
+      </View>
     </ScrollView>
   );
 }

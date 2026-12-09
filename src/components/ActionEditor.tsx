@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { getLaunchableApps, LaunchableApp } from '../../modules/device-actions/src';
 import { newId } from '../lib/storage';
 import { looksLikeEmail, looksLikePhone } from '../lib/phone';
@@ -90,12 +90,18 @@ function RecipientsEditor({ value, onChange, mode }: { value: Recipient[]; onCha
 
   return (
     <View style={{ marginBottom: 16 }}>
-      <Text style={{ fontSize: 14, fontWeight: '700', color: colors.ink, marginBottom: 8 }}>{t('actionRecipients')}</Text>
+      <Text style={{ fontSize: 14, fontWeight: '700', color: colors.ink, marginBottom: 8 }} accessibilityRole="header">{t('actionRecipients')}</Text>
       <View style={s.wrap}>
         {value.map((r) => (
           <View key={r.value} style={[s.row, { backgroundColor: colors.primarySoft, borderRadius: radius.pill, paddingVertical: 6, paddingStart: 12, paddingEnd: 6, marginEnd: 8, marginBottom: 8 }]}>
             <Text style={{ color: colors.primary, fontWeight: '600', maxWidth: 200 }} numberOfLines={1}>{recipientLabel(r)}</Text>
-            <Pressable onPress={() => onChange(value.filter((x) => x.value !== r.value))} hitSlop={8} style={{ marginStart: 6 }}>
+            <Pressable
+              onPress={() => onChange(value.filter((x) => x.value !== r.value))}
+              hitSlop={12}
+              style={{ marginStart: 6 }}
+              accessibilityRole="button"
+              accessibilityLabel={t('a11yRemovePerson', { name: recipientLabel(r) })}
+            >
               <Icon name="close-circle" size={18} color={colors.primary} />
             </Pressable>
           </View>
@@ -115,6 +121,7 @@ function RecipientsEditor({ value, onChange, mode }: { value: Recipient[]; onCha
             keyboardType={mode === 'phone' ? 'phone-pad' : 'email-address'}
             autoCapitalize="none"
             autoFocus
+            accessibilityLabel={mode === 'phone' ? t('actionManualPhonePlaceholder') : t('actionManualEmailPlaceholder')}
             onSubmitEditing={addManual}
             style={[s.input, { flex: 1 }]}
           />
@@ -151,7 +158,7 @@ function MessageField({ label, value, onChange, withName }: { label: string; val
       <View style={[s.row, { marginTop: -6, marginBottom: 8, flexWrap: 'wrap' }]}>
         <Text style={[type.small, { marginEnd: 8, marginBottom: 8 }]}>{t('actionInsert')}:</Text>
         {TOKENS.filter((tk) => withName || tk.token !== '{name}').map((tk) => (
-          <Pressable key={tk.token} onPress={() => insert(tk.token)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt, marginEnd: 6, marginBottom: 8 }}>
+          <Pressable key={tk.token} onPress={() => insert(tk.token)} accessibilityRole="button" accessibilityLabel={`${t('actionInsert')}: ${t(tk.key)}`} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: colors.surfaceAlt, marginEnd: 6, marginBottom: 8 }}>
             <Text style={{ fontSize: 13, color: colors.inkSoft, fontWeight: '600' }}>{t(tk.key)}</Text>
           </Pressable>
         ))}
@@ -202,7 +209,11 @@ export function ActionEditor({ initial, onSave, onCancel }: { initial: Action | 
   const save = () => {
     if (!action) return;
     const err = validateAction(action);
-    if (err) return setError(err);
+    if (err) {
+      // Screen readers announce the problem (Android also reads the live region).
+      AccessibilityInfo.announceForAccessibility(err);
+      return setError(err);
+    }
     onSave(action);
   };
 
@@ -213,7 +224,7 @@ export function ActionEditor({ initial, onSave, onCancel }: { initial: Action | 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingTop: 22 }]} keyboardShouldPersistTaps="handled">
           <View style={[s.row, { marginBottom: 16 }]}>
-            <Text style={[type.display, { fontSize: 24, flex: 1 }]}>{t('actionEditorTitle')}</Text>
+            <Text style={[type.display, { fontSize: 24, flex: 1 }]} accessibilityRole="header">{t('actionEditorTitle')}</Text>
             <IconButton icon="close" onPress={onCancel} bg={colors.surfaceAlt} label={t('cancel')} />
           </View>
 
@@ -266,6 +277,8 @@ export function ActionEditor({ initial, onSave, onCancel }: { initial: Action | 
                       return (
                         <Pressable
                           onPress={() => set({ appName: item.label, androidPackage: item.packageName, url: '' })}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: on }}
                           style={[s.row, { paddingVertical: 12, borderBottomWidth: 1, borderColor: colors.line }]}
                         >
                           <Text style={[type.body, { flex: 1, color: on ? colors.primary : colors.ink, fontWeight: on ? '700' : '400' }]}>{item.label}</Text>
@@ -298,7 +311,12 @@ export function ActionEditor({ initial, onSave, onCancel }: { initial: Action | 
           )}
 
           {error ? (
-            <View style={[s.row, { backgroundColor: colors.dangerSoft, borderRadius: radius.md, padding: 12, marginBottom: 12, gap: 8 }]}>
+            <View
+              style={[s.row, { backgroundColor: colors.dangerSoft, borderRadius: radius.md, padding: 12, marginBottom: 12, gap: 8 }]}
+              accessible
+              accessibilityRole="alert"
+              accessibilityLiveRegion="assertive"
+            >
               <Icon name="alert-circle" size={18} color={colors.danger} />
               <Text style={{ color: colors.danger, flex: 1 }}>{error}</Text>
             </View>

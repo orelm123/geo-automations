@@ -39,7 +39,7 @@ All data (zones, rules, log) stays on the phone.
 - **Pause all** switch, **Test now** button, and an **Activity** screen where any waiting action can be finished with "Do it now".
 - **Languages:** English, Hebrew, Arabic (right-to-left layout), Russian, Spanish. Picked automatically from the phone, changeable in Settings.
 - **Dark mode:** follows the phone, or pick Light or Dark in Settings. The map turns dark too.
-- **Terms of use and privacy:** shown on first launch and must be accepted; readable any time from Settings.
+- **Terms of use, privacy policy, accessibility statement and open-source licenses:** the terms are shown on first launch and must be accepted; everything is readable any time from Settings, which also has **Delete all my data**. Fill in your details in `src/lib/legal.ts` before publishing (see `docs/compliance/LEGAL_AUDIT.md`).
 - **Reliable by design:** duplicate arrive/leave reports within 90 seconds are ignored, one failing action never stops the others, Gmail retries once on a weak signal, places are re-registered every time the app opens, and a friendly "Try again" screen replaces any crash.
 - A short welcome setup: language, terms, then permissions, with an animated start screen.
 
@@ -150,7 +150,7 @@ Google shows an "unverified app" warning at sign-in: that's expected for a perso
 - **Accuracy:** zones of 150 m or more work best. The phone may take a minute or two to notice you crossed the border, longer when walking slowly or with Wi‑Fi off.
 - **Limits:** an iPhone watches at most 20 zones at once; Android 100.
 - **Changing language** switches the text right away. Switching between a left-to-right and a right-to-left language (for example English and Hebrew) also needs the app to be closed completely and opened again, which the app tells you.
-- **Terms of use:** the text in the app is a starting point, not legal advice. Have a lawyer review it before publishing the app to other people.
+- **Terms of use and privacy policy:** the texts in the app are a starting point, not legal advice. Have a lawyer review them before publishing the app to other people. The pre-launch legal and accessibility review is in `docs/compliance/LEGAL_AUDIT.md`.
 - **Publishing to stores:** Google Play only allows the SMS permission for default SMS apps, so a Play Store version would use one-tap SMS like the iPhone. Installing the APK directly (as above) is fine.
 
 ## Project layout

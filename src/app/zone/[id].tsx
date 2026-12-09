@@ -243,7 +243,7 @@ export default function ZoneScreen() {
         options={{
           title: isNew ? t('zoneNew') : t('zoneEdit'),
           headerRight: () => (
-            <Pressable onPress={save} hitSlop={10}>
+            <Pressable onPress={save} hitSlop={10} accessibilityRole="button">
               <Text style={{ color: colors.primary, fontSize: 17, fontWeight: '700' }}>{t('save')}</Text>
             </Pressable>
           ),
@@ -261,6 +261,8 @@ export default function ZoneScreen() {
                   <Pressable
                     key={tpl.key}
                     onPress={() => applyTemplate(tpl.key)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
                     style={[s.card, { width: 170, marginBottom: 4, borderWidth: 2, borderColor: on ? ks.color : 'transparent' }]}
                   >
                     <Icon name={tpl.icon} size={22} color={ks.color} />
@@ -299,6 +301,7 @@ export default function ZoneScreen() {
               if (!q) setResults(null);
             }}
             placeholder={t('zoneSearchPlaceholder')}
+            accessibilityLabel={t('zoneSearchPlaceholder')}
             placeholderTextColor={colors.muted}
             returnKeyType="search"
             onSubmitEditing={search}
@@ -307,7 +310,7 @@ export default function ZoneScreen() {
           {searching ? (
             <ActivityIndicator color={colors.primary} style={{ marginEnd: 12 }} />
           ) : query ? (
-            <Pressable onPress={search} hitSlop={8} style={{ paddingHorizontal: 12, paddingVertical: 8 }}>
+            <Pressable onPress={search} hitSlop={8} accessibilityRole="button" style={{ paddingHorizontal: 12, paddingVertical: 8 }}>
               <Text style={{ color: colors.primary, fontWeight: '700' }}>{t('search')}</Text>
             </Pressable>
           ) : null}
@@ -315,10 +318,10 @@ export default function ZoneScreen() {
         {results ? (
           <View style={[s.card, { paddingVertical: 4, marginTop: -2 }]}>
             {results.length === 0 ? (
-              <Text style={[type.small, { paddingVertical: 12 }]}>{t('zoneSearchNoResults')}</Text>
+              <Text accessibilityLiveRegion="polite" style={[type.small, { paddingVertical: 12 }]}>{t('zoneSearchNoResults')}</Text>
             ) : (
               results.map((r, i) => (
-                <Pressable key={`${r.latitude},${r.longitude}`} onPress={() => pickResult(r)} style={[s.row, { paddingVertical: 12, borderBottomWidth: i < results.length - 1 ? 1 : 0, borderColor: colors.line }]}>
+                <Pressable key={`${r.latitude},${r.longitude}`} onPress={() => pickResult(r)} accessibilityRole="button" style={[s.row, { paddingVertical: 12, borderBottomWidth: i < results.length - 1 ? 1 : 0, borderColor: colors.line }]}>
                   <Icon name="location-outline" size={18} color={colors.inkSoft} />
                   <Text style={[type.body, { marginStart: 10, flex: 1 }]} numberOfLines={2}>{r.address}</Text>
                 </Pressable>
@@ -335,6 +338,8 @@ export default function ZoneScreen() {
               <Pressable
                 key={m}
                 onPress={() => chooseMode(m)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: on }}
                 style={[s.row, { flex: 1, justifyContent: 'center', paddingVertical: 10, borderRadius: radius.sm, backgroundColor: on ? colors.surface : 'transparent' }]}
               >
                 <Icon name={m === 'circle' ? 'ellipse-outline' : 'brush-outline'} size={17} color={on ? k.color : colors.muted} />
@@ -393,6 +398,8 @@ export default function ZoneScreen() {
             <Text style={[type.title, { color: k.color, fontVariant: ['tabular-nums'] }]}>{formatRadius(zone.radius)}</Text>
           </View>
           <Slider
+            accessibilityLabel={t('zoneRadius')}
+            accessibilityValue={{ text: formatRadius(zone.radius) }}
             style={{ marginTop: 6, height: 40 }}
             minimumValue={MIN_RADIUS}
             maximumValue={MAX_RADIUS}

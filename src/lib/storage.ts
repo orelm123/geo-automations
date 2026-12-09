@@ -128,6 +128,16 @@ export function appendLogResults(logId: string, results: LogEntry['results']) {
   notify();
 }
 
+/**
+ * Removes everything the user created: places, actions (with the people chosen
+ * for them), the activity log and run bookkeeping. Language, appearance and
+ * terms acceptance are kept so the app stays usable.
+ */
+export function clearUserData() {
+  for (const key of [ZONES_KEY, LOG_KEY, LAST_RUN_KEY, RECENT_KEY]) Storage.removeItemSync(key);
+  notify();
+}
+
 export function clearLog() {
   writeJson(LOG_KEY, []);
   notify();
@@ -147,7 +157,7 @@ export function setLastRunDate(zoneId: string, trigger: string, date: string) {
 // --- App settings ---
 
 /** Bump when the terms text changes in a way people must accept again. */
-export const TERMS_VERSION = 1;
+export const TERMS_VERSION = 2;
 
 /** termsAccepted holds the version of the terms the user accepted (0 = none). */
 export type AppSettings = { paused: boolean; onboarded: boolean; termsAccepted: number };

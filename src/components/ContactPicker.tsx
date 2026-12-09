@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Linking, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { Contact, ContactField, ContactsSortOrder, requestPermissionsAsync } from 'expo-contacts';
 import { Button, Icon, IconButton, s } from './ui';
-import { colors, radius, type } from '../theme';
+import { colors, onColor, radius, type } from '../theme';
 import type { Recipient } from '../lib/types';
 import { t } from '../i18n';
 
@@ -96,7 +96,7 @@ export function ContactPicker({
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={[s.screen, { paddingTop: 18 }]}>
         <View style={[s.row, { paddingHorizontal: 18, marginBottom: 12 }]}>
-          <Text style={[type.title, { flex: 1, fontSize: 22 }]}>{t('contactsTitle')}</Text>
+          <Text style={[type.title, { flex: 1, fontSize: 22 }]} accessibilityRole="header">{t('contactsTitle')}</Text>
           <IconButton icon="close" onPress={onClose} bg={colors.surfaceAlt} label={t('cancel')} />
         </View>
 
@@ -123,6 +123,7 @@ export function ContactPicker({
                   value={query}
                   onChangeText={setQuery}
                   placeholder={t('contactsSearch')}
+                  accessibilityLabel={t('contactsSearch')}
                   placeholderTextColor={colors.muted}
                   style={{ flex: 1, paddingVertical: 12, paddingHorizontal: 10, fontSize: 16, color: colors.ink }}
                   autoCorrect={false}
@@ -138,9 +139,14 @@ export function ContactPicker({
               renderItem={({ item }) => {
                 const on = !!selected[item.key];
                 return (
-                  <Pressable onPress={() => toggle(item)} style={[s.row, { paddingVertical: 12, borderBottomWidth: 1, borderColor: colors.line }]}>
+                  <Pressable
+                    onPress={() => toggle(item)}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: on }}
+                    accessibilityLabel={`${item.name}, ${item.value}`}
+                    style={[s.row, { paddingVertical: 12, borderBottomWidth: 1, borderColor: colors.line }]}>
                     <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: on ? colors.primary : colors.surfaceAlt, alignItems: 'center', justifyContent: 'center', marginEnd: 12 }}>
-                      {on ? <Icon name="checkmark" size={20} color={colors.white} /> : <Text style={{ fontWeight: '700', color: colors.inkSoft }}>{item.name.trim().charAt(0).toUpperCase()}</Text>}
+                      {on ? <Icon name="checkmark" size={20} color={onColor(colors.primary)} /> : <Text style={{ fontWeight: '700', color: colors.inkSoft }}>{item.name.trim().charAt(0).toUpperCase()}</Text>}
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={[type.body, { fontWeight: '600' }]} numberOfLines={1}>{item.name}</Text>

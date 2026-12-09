@@ -81,6 +81,9 @@ export default function RootLayout() {
         <Stack.Screen name="zone/[id]" options={{ title: t('zoneEdit') }} />
         <Stack.Screen name="log" options={{ title: t('logTitle') }} />
         <Stack.Screen name="settings" options={{ title: t('settingsTitle') }} />
+        <Stack.Screen name="privacy" options={{ title: t('privacyTitle') }} />
+        <Stack.Screen name="accessibility" options={{ title: t('a11yTitle') }} />
+        <Stack.Screen name="licenses" options={{ title: t('licensesTitle') }} />
       </Stack>
       {showLoader ? <LoadingScreen ready={ready} onDone={() => setShowLoader(false)} /> : null}
     </View>

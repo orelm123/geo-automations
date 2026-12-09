@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getSettings, TERMS_VERSION, updateSettings } from '../lib/storage';
 import { useStored } from '../lib/useStore';
-import { AgreeBox, TermsText } from '../components/Terms';
+import { AgreeBox, PrivacyLink, TermsText } from '../components/Terms';
 import { Button, Icon, s } from '../components/ui';
 import { colors, type, useThemeVersion } from '../theme';
 import { t, useLanguageVersion } from '../i18n';
@@ -26,7 +26,10 @@ export default function TermsScreen() {
   return (
     <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 30 }]}>
       <TermsText />
-      <View style={{ marginTop: 24, gap: 12 }}>
+      <View style={{ marginTop: 12 }}>
+        <PrivacyLink />
+      </View>
+      <View style={{ marginTop: 12, gap: 12 }}>
         {accepted ? (
           <View style={[s.row, { gap: 8 }]}>
             <Icon name="checkmark-circle" size={20} color={colors.arrive} />

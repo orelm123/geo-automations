@@ -48,6 +48,12 @@ export function setShapeState(zoneId: string, state: 'inside' | 'outside') {
   Storage.setItemSync(SHAPE_STATE_KEY, JSON.stringify(all));
 }
 
+/** Forget inside/outside state for every place (used by "Delete all my data"). */
+export function clearZoneStates() {
+  Storage.removeItemSync(STATE_KEY);
+  Storage.removeItemSync(SHAPE_STATE_KEY);
+}
+
 /** Forget what we knew about a place (after it was moved or redrawn), so it's measured again. */
 export function resetZoneState(zoneId: string) {
   const r = getRegionStates();

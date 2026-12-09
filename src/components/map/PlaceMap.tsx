@@ -42,6 +42,9 @@ type MapState = { places: MapPlace[]; pin: MapPin | null; me: { lat: number; lng
 // OpenFreeMap map data (no API key, no sign-up), so it looks the same on
 // iPhone and Android. If the phone can't run MapLibre, it falls back to
 // plain OpenStreetMap images.
+/** JSON that is safe inside an inline <script> (a place name can't end the script tag). */
+const js = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
+
 function buildHtml(initial: MapState, dark: boolean) {
   const bg = dark ? '#1B1E21' : '#EAE6DE';
   return `<!DOCTYPE html><html dir="ltr"><head>
@@ -64,10 +67,10 @@ html,body,#map{margin:0;padding:0;height:100%;width:100%;background:${bg};}
 <script>
 (function(){
   var send=function(o){window.ReactNativeWebView&&window.ReactNativeWebView.postMessage(JSON.stringify(o));};
-  var state=${JSON.stringify(initial)};
+  var state=${js(initial)};
   var map=L.map('map',{zoomControl:false,attributionControl:true});
   var off=document.getElementById('off');
-  function showOffline(){off.textContent=${JSON.stringify(t('zoneMapOffline'))};off.style.display='block';}
+  function showOffline(){off.textContent=${js(t('zoneMapOffline'))};off.style.display='block';}
   function osmFallback(){
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'})
      .on('tileerror',showOffline).on('tileload',function(){off.style.display='none';}).addTo(map);
@@ -118,7 +121,7 @@ html,body,#map{margin:0;padding:0;height:100%;width:100%;background:${bg};}
   function setDrawing(on){
     var hs=[map.dragging,map.touchZoom,map.doubleClickZoom,map.boxZoom,map.keyboard];
     hs.forEach(function(h){ if(!h) return; on?h.disable():h.enable(); });
-    var hint=document.getElementById('hint'); hint.textContent=${JSON.stringify(t('drawHint'))}; hint.style.display=on?'block':'none';
+    var hint=document.getElementById('hint'); hint.textContent=${js(t('drawHint'))}; hint.style.display=on?'block':'none';
   }
   function touchPoint(e){var tt=e.touches[0]||e.changedTouches[0]; var r=el.getBoundingClientRect(); return L.point(tt.clientX-r.left,tt.clientY-r.top);}
   function redrawLine(){ var lls=drawPts.map(function(p){return map.containerPointToLatLng(p);}); if(!drawLine) drawLine=L.polyline(lls,{color:(state.pin&&state.pin.color)||'#1E4D40',weight:4,dashArray:'1,8',lineCap:'round'}).addTo(map); else drawLine.setLatLngs(lls); }
@@ -203,6 +206,7 @@ export function PlaceMap({ places = [], pin, focusKey = 0, me = null, height, on
         source={{ html, baseUrl: 'https://localhost/' }}
         originWhitelist={['*']}
         onMessage={onMessage}
+        accessibilityLabel={t('a11yMapLabel')}
         onLoadStart={() => setReady(false)}
         scrollEnabled={false}
         bounces={false}
