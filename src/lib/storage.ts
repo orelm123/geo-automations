@@ -146,11 +146,39 @@ export function setLastRunDate(zoneId: string, trigger: string, date: string) {
 
 // --- App settings ---
 
-export type AppSettings = { paused: boolean; onboarded: boolean };
+/** Bump when the terms text changes in a way people must accept again. */
+export const TERMS_VERSION = 1;
+
+/** termsAccepted holds the version of the terms the user accepted (0 = none). */
+export type AppSettings = { paused: boolean; onboarded: boolean; termsAccepted: number };
 const SETTINGS_KEY = 'settings.v1';
 
 export function getSettings(): AppSettings {
-  return { paused: false, onboarded: false, ...readJson<Partial<AppSettings>>(SETTINGS_KEY, {}) };
+  return { paused: false, onboarded: false, termsAccepted: 0, ...readJson<Partial<AppSettings>>(SETTINGS_KEY, {}) };
+}
+
+export function hasAcceptedTerms() {
+  return getSettings().termsAccepted >= TERMS_VERSION;
+}
+
+// --- Duplicate guard ---
+// Phones sometimes report the same arrival or departure twice within seconds
+// (GPS jitter, the system restarting the app). Events for the same place and
+// direction inside this window are treated as one.
+
+const RECENT_KEY = 'recentEvents.v1';
+const DUPLICATE_WINDOW_MS = 90 * 1000;
+
+/** Records the event and returns false if the same one already happened moments ago. */
+export function claimEvent(zoneId: string, trigger: string, now = Date.now()): boolean {
+  const all = readJson<Record<string, number>>(RECENT_KEY, {});
+  const key = `${zoneId}:${trigger}`;
+  const last = all[key];
+  if (last && now - last >= 0 && now - last < DUPLICATE_WINDOW_MS) return false;
+  for (const k of Object.keys(all)) if (now - all[k] > DUPLICATE_WINDOW_MS) delete all[k];
+  all[key] = now;
+  writeJson(RECENT_KEY, all);
+  return true;
 }
 
 export function updateSettings(patch: Partial<AppSettings>) {

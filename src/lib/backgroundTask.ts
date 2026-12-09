@@ -45,7 +45,15 @@ async function checkShapes(coords: { latitude: number; longitude: number; accura
 }
 
 // Runs when the phone crosses a place's circle, even if the app is closed.
-TaskManager.defineTask<GeofenceData>(GEOFENCE_TASK, async ({ data, error }) => {
+TaskManager.defineTask<GeofenceData>(GEOFENCE_TASK, async (event) => {
+  try {
+    await onGeofence(event);
+  } catch {
+    // A background task that throws can be stopped by the system; never let it.
+  }
+});
+
+async function onGeofence({ data, error }: TaskManager.TaskManagerTaskBody<GeofenceData>) {
   if (error || !data?.region?.identifier) return;
   const zoneId = data.region.identifier;
   const entering = data.eventType === Location.GeofencingEventType.Enter;
@@ -74,12 +82,16 @@ TaskManager.defineTask<GeofenceData>(GEOFENCE_TASK, async ({ data, error }) => {
 
   await setupNotificationChannel();
   await handleZoneEvent(zoneId, entering ? 'enter' : 'exit');
-});
+}
 
 // Runs with each GPS fix while you're near a drawn place.
 TaskManager.defineTask<{ locations: Location.LocationObject[] }>(SHAPE_WATCH_TASK, async ({ data, error }) => {
   if (error || !data?.locations?.length) return;
-  const last = data.locations[data.locations.length - 1];
-  await checkShapes(last.coords);
+  try {
+    const last = data.locations[data.locations.length - 1];
+    await checkShapes(last.coords);
+  } catch {
+    // Keep watching even if one check failed.
+  }
   await updateShapeWatch().catch(() => {});
 });

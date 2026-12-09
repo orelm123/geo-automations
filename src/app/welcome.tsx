@@ -1,17 +1,37 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Alert, Pressable, ScrollView, ScrollViewInstance, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { updateSettings } from '../lib/storage';
+import { TERMS_VERSION, updateSettings } from '../lib/storage';
 import { PermissionsPanel } from '../components/PermissionsPanel';
+import { AgreeBox, TermsText } from '../components/Terms';
 import { Button, Icon, s } from '../components/ui';
-import { colors, radius, type } from '../theme';
-import { getLanguage, LANGUAGES, setLanguage, t } from '../i18n';
+import { colors, radius, type, useThemeVersion } from '../theme';
+import { getLanguage, Language, LANGUAGES, setLanguage, t, useLanguageVersion } from '../i18n';
 
 export default function WelcomeScreen() {
+  useThemeVersion();
+  useLanguageVersion();
   const insets = useSafeAreaInsets();
-  const [step, setStep] = useState<0 | 1>(0);
+  const [step, setStep] = useState<0 | 1 | 2>(0);
+  const [agree, setAgree] = useState(false);
+  const scroll = useRef<ScrollViewInstance>(null);
   const lang = getLanguage();
+
+  const go = (next: 0 | 1 | 2) => {
+    setStep(next);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  };
+
+  const chooseLanguage = (code: Language) => {
+    if (code === lang) return;
+    if (setLanguage(code)) Alert.alert(t('restartTitle'), t('restartText'));
+  };
+
+  const acceptTerms = () => {
+    updateSettings({ termsAccepted: TERMS_VERSION });
+    go(2);
+  };
 
   const finish = () => {
     updateSettings({ onboarded: true });
@@ -19,7 +39,7 @@ export default function WelcomeScreen() {
   };
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={[s.content, { paddingTop: insets.top + 30, paddingBottom: insets.bottom + 30 }]}>
+    <ScrollView ref={scroll} style={s.screen} contentContainerStyle={[s.content, { paddingTop: insets.top + 30, paddingBottom: insets.bottom + 30 }]}>
       {step === 0 ? (
         <>
           <View style={{ width: 76, height: 76, borderRadius: 24, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginBottom: 24 }}>
@@ -48,7 +68,7 @@ export default function WelcomeScreen() {
               return (
                 <Pressable
                   key={l.code}
-                  onPress={() => !on && setLanguage(l.code)}
+                  onPress={() => chooseLanguage(l.code)}
                   style={{ paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius.pill, marginEnd: 8, marginBottom: 8, backgroundColor: on ? colors.primary : colors.surface, borderWidth: 1, borderColor: on ? colors.primary : colors.line }}
                 >
                   <Text style={{ fontWeight: '700', color: on ? colors.white : colors.inkSoft }}>{l.name}</Text>
@@ -56,7 +76,17 @@ export default function WelcomeScreen() {
               );
             })}
           </View>
-          <Button title={t('continue')} icon="arrow-forward" onPress={() => setStep(1)} />
+          <Button title={t('continue')} icon="arrow-forward" onPress={() => go(1)} />
+        </>
+      ) : step === 1 ? (
+        <>
+          <Text style={[type.display, { marginBottom: 14 }]}>{t('termsTitle')}</Text>
+          <TermsText />
+          <View style={{ gap: 12, marginTop: 24 }}>
+            <AgreeBox value={agree} onChange={setAgree} />
+            <Button title={t('termsAccept')} icon="arrow-forward" onPress={acceptTerms} disabled={!agree} />
+            <Button title={t('back')} variant="ghost" onPress={() => go(0)} />
+          </View>
         </>
       ) : (
         <>

@@ -13,10 +13,11 @@ const config: ExpoConfig = {
   name: 'Geo Automations',
   slug: 'geo-automations',
   scheme: 'geoautomations',
-  version: '1.1.0',
+  version: '1.2.0',
   orientation: 'portrait',
   icon: './assets/icon.png',
-  userInterfaceStyle: 'light',
+  userInterfaceStyle: 'automatic',
+  backgroundColor: '#1E4D40',
   ios: {
     bundleIdentifier: BUNDLE_ID,
     supportsTablet: false,
@@ -31,7 +32,7 @@ const config: ExpoConfig = {
   android: {
     package: BUNDLE_ID,
     adaptiveIcon: {
-      backgroundColor: '#E6F4FE',
+      backgroundColor: '#1E4D40',
       foregroundImage: './assets/android-icon-foreground.png',
       backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png',
@@ -43,6 +44,17 @@ const config: ExpoConfig = {
   },
   plugins: [
     'expo-router',
+    [
+      'expo-splash-screen',
+      {
+        image: './assets/splash-icon.png',
+        imageWidth: 180,
+        resizeMode: 'contain',
+        backgroundColor: '#1E4D40',
+        dark: { image: './assets/splash-icon.png', backgroundColor: '#1E4D40' },
+      },
+    ],
+    'expo-font',
     'expo-sqlite',
     'expo-secure-store',
     'expo-localization',
@@ -61,12 +73,14 @@ const config: ExpoConfig = {
         isIosBackgroundLocationEnabled: true,
         isAndroidBackgroundLocationEnabled: true,
         isAndroidForegroundServiceEnabled: true,
+        androidForegroundServiceIcon: './assets/notification-icon.png',
       },
     ],
     [
       'expo-notifications',
       {
-        color: '#2563EB',
+        color: '#1E4D40',
+        icon: './assets/notification-icon.png',
       },
     ],
     ['@react-native-google-signin/google-signin', { iosUrlScheme }],

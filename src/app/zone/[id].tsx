@@ -16,8 +16,8 @@ import { addressFor, PlaceResult, searchPlaces } from '../../lib/address';
 import { actionTypeName } from '../../lib/actions';
 import { TEMPLATES } from '../../lib/templates';
 import { Action, TriggerKind, Zone, ZONE_KINDS } from '../../lib/types';
-import { colors, KIND_STYLE, radius, type } from '../../theme';
-import { t, TranslationKey } from '../../i18n';
+import { colors, isDark, KIND_STYLE, radius, type, useThemeVersion } from '../../theme';
+import { t, TranslationKey, useLanguageVersion } from '../../i18n';
 
 const MAX_RADIUS = 2000;
 
@@ -40,6 +40,8 @@ function formatRadius(m: number) {
 }
 
 export default function ZoneScreen() {
+  useThemeVersion();
+  useLanguageVersion();
   const { id } = useLocalSearchParams<{ id: string }>();
   const isNew = id === 'new';
   const [zone, setZone] = useState<Zone>(() => (isNew ? newZone() : getZone(id) ?? newZone()));
@@ -345,6 +347,7 @@ export default function ZoneScreen() {
         {/* Map */}
         <View>
           <PlaceMap
+            dark={isDark()}
             height={320}
             pin={{ lat: zone.latitude, lng: zone.longitude, radius: zone.radius, color: k.color, shape: mode === 'shape' ? zone.shape : undefined }}
             focusKey={focusKey}

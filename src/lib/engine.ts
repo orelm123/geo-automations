@@ -1,7 +1,7 @@
-import { runAction } from './actions';
+import { actionTypeName, runAction } from './actions';
 import { checkConditions, localDateString } from './conditions';
-import { addLog, appendLogResults, getSettings, getZone, newId, setLastRunDate } from './storage';
-import type { LogEntry, TriggerKind, Zone } from './types';
+import { addLog, appendLogResults, claimEvent, getSettings, getZone, newId, setLastRunDate } from './storage';
+import type { ActionResult, LogEntry, TriggerKind, Zone } from './types';
 import { t } from '../i18n';
 
 /**
@@ -14,6 +14,7 @@ export async function handleZoneEvent(zoneOrId: Zone | string, trigger: TriggerK
   if (!zone) return;
   const rule = trigger === 'enter' ? zone.onEnter : zone.onExit;
   if (!test && (!zone.enabled || !rule.enabled || rule.actions.length === 0)) return;
+  if (!test && !claimEvent(zone.id, trigger)) return;
 
   const entry: LogEntry = {
     id: newId(),
@@ -37,13 +38,19 @@ export async function handleZoneEvent(zoneOrId: Zone | string, trigger: TriggerK
   const interactive = test ? { used: false } : undefined;
   let count = 0;
   for (const action of rule.actions) {
-    const results = await runAction(action, {
-      zone: zone.name,
-      trigger,
-      logId: entry.id,
-      baseIndex: count,
-      interactive,
-    });
+    let results: ActionResult[];
+    try {
+      results = await runAction(action, {
+        zone: zone.name,
+        trigger,
+        logId: entry.id,
+        baseIndex: count,
+        interactive,
+      });
+    } catch (e) {
+      // One broken action must never stop the others.
+      results = [{ type: action.type, label: actionTypeName(action.type), status: 'failed', detail: e instanceof Error ? e.message : String(e) }];
+    }
     appendLogResults(entry.id, results);
     count += results.length;
   }

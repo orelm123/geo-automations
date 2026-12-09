@@ -1,6 +1,6 @@
 import { I18nManager } from 'react-native';
+import { useSyncExternalStore } from 'react';
 import { getLocales } from 'expo-localization';
-import { reloadAppAsync } from 'expo';
 import Storage from 'expo-sqlite/kv-store';
 import en, { TranslationKey } from './en';
 import he from './he';
@@ -20,7 +20,6 @@ export const LANGUAGES: { code: Language; name: string; rtl: boolean }[] = [
 
 const DICTS: Record<Language, Record<TranslationKey, string>> = { en, he, ar, ru, es };
 const LANG_KEY = 'language.v1';
-const RTL_RELOAD_KEY = 'rtlReload.v1';
 
 function deviceLanguage(): Language {
   for (const l of getLocales()) {
@@ -53,32 +52,42 @@ export function t(key: TranslationKey, params?: Record<string, string | number>)
   return s;
 }
 
-/** Saves the language and restarts the app so the layout direction can change. */
-export async function setLanguage(lang: Language) {
-  Storage.setItemSync(LANG_KEY, lang);
-  current = lang;
-  const rtl = isRTL(lang);
-  I18nManager.allowRTL(rtl);
-  I18nManager.forceRTL(rtl);
-  Storage.removeItemSync(RTL_RELOAD_KEY);
-  await reloadAppAsync('Language changed');
+let version = 0;
+const listeners = new Set<() => void>();
+
+/** Re-renders the calling component when the language changes. */
+export function useLanguageVersion() {
+  return useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => {
+        listeners.delete(cb);
+      };
+    },
+    () => version,
+  );
 }
 
 /**
- * Makes sure the layout direction matches the language (for example after the
- * first launch on a Hebrew phone). Reloads at most once to avoid loops.
+ * Right-to-left layout can only change when the app starts, so this sets it
+ * for next time and says whether a restart is needed. (The app never restarts
+ * itself: that could get stuck while connected to the development server.)
  */
-export async function ensureLayoutDirection() {
+export function needsRestartForDirection(): boolean {
   const rtl = isRTL();
-  if (I18nManager.isRTL === rtl) {
-    Storage.removeItemSync(RTL_RELOAD_KEY);
-    return;
-  }
+  if (I18nManager.isRTL === rtl) return false;
   I18nManager.allowRTL(rtl);
   I18nManager.forceRTL(rtl);
-  if (Storage.getItemSync(RTL_RELOAD_KEY) === current) return; // already tried
-  Storage.setItemSync(RTL_RELOAD_KEY, current);
-  await reloadAppAsync('Layout direction');
+  return true;
+}
+
+/** Switches language right away. Returns true if the app must be reopened to flip the layout. */
+export function setLanguage(lang: Language): boolean {
+  Storage.setItemSync(LANG_KEY, lang);
+  current = lang;
+  version++;
+  listeners.forEach((l) => l());
+  return needsRestartForDirection();
 }
 
 export const dayName = (d: number) => t(`day${d}` as TranslationKey);

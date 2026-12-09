@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { colors, radius } from '../theme';
+import { colors, isDark, radius } from '../theme';
 import { hhmm, minutesOf } from '../lib/conditions';
 
 function toDate(value: string): Date {
@@ -25,6 +25,7 @@ export function TimeField({ label, value, onChange }: { label: string; value: st
             display="compact"
             value={toDate(value)}
             locale="en_GB"
+            themeVariant={isDark() ? 'dark' : 'light'}
             onValueChange={(_, d) => onChange(hhmm(d))}
           />
         </View>

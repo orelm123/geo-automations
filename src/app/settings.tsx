@@ -1,16 +1,18 @@
 import { useCallback, useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { connectGmail, disconnectGmail, getConnectedGmail, isGmailConfigured } from '../lib/gmail';
 import { getSettings, updateSettings } from '../lib/storage';
 import { useStored } from '../lib/useStore';
 import { syncGeofences } from '../lib/geofencing';
 import { PermissionsPanel } from '../components/PermissionsPanel';
-import { Button, Icon, s, SectionLabel, ToggleRow } from '../components/ui';
-import { colors, type } from '../theme';
-import { getLanguage, Language, LANGUAGES, setLanguage, t, TranslationKey } from '../i18n';
+import { Button, forwardChevron, Icon, s, SectionLabel, ToggleRow } from '../components/ui';
+import { colors, getThemePref, setThemePref, ThemePref, type, useThemeVersion } from '../theme';
+import { getLanguage, Language, LANGUAGES, setLanguage, t, TranslationKey, useLanguageVersion } from '../i18n';
 
 export default function SettingsScreen() {
+  useThemeVersion();
+  useLanguageVersion();
   const settings = useStored(getSettings);
   const [gmail, setGmail] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -22,13 +24,19 @@ export default function SettingsScreen() {
     }, []),
   );
 
+  const themePref = getThemePref();
+
   const chooseLanguage = (code: Language) => {
     if (code === lang) return;
-    Alert.alert(LANGUAGES.find((l) => l.code === code)?.name ?? '', t('settingsLanguageRestart'), [
-      { text: t('cancel'), style: 'cancel' },
-      { text: t('continue'), onPress: () => setLanguage(code) },
-    ]);
+    // Text switches right away; only the left/right direction needs a reopen.
+    if (setLanguage(code)) Alert.alert(t('restartTitle'), t('settingsLanguageRestart'));
   };
+
+  const themes: { pref: ThemePref; icon: string; key: TranslationKey }[] = [
+    { pref: 'system', icon: 'phone-portrait-outline', key: 'themeSystem' },
+    { pref: 'light', icon: 'sunny-outline', key: 'themeLight' },
+    { pref: 'dark', icon: 'moon-outline', key: 'themeDark' },
+  ];
 
   const togglePause = (paused: boolean) => {
     updateSettings({ paused });
@@ -75,6 +83,37 @@ export default function SettingsScreen() {
         ))}
       </View>
 
+      <SectionLabel>{t('settingsAppearance')}</SectionLabel>
+      <View style={[s.row, { gap: 8 }]}>
+        {themes.map((th) => {
+          const on = th.pref === themePref;
+          return (
+            <Pressable
+              key={th.pref}
+              onPress={() => setThemePref(th.pref)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              style={[
+                s.card,
+                {
+                  flex: 1,
+                  marginBottom: 0,
+                  alignItems: 'center',
+                  paddingVertical: 14,
+                  paddingHorizontal: 6,
+                  borderWidth: 1.5,
+                  borderColor: on ? colors.primary : 'transparent',
+                  backgroundColor: on ? colors.primarySoft : colors.surface,
+                },
+              ]}
+            >
+              <Icon name={th.icon} size={22} color={on ? colors.primary : colors.inkSoft} />
+              <Text style={[type.small, { marginTop: 6, fontWeight: '700', textAlign: 'center', color: on ? colors.primary : colors.inkSoft }]}>{t(th.key)}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
       <SectionLabel>{t('settingsAutomations')}</SectionLabel>
       <View style={s.card}>
         <ToggleRow icon="pause-circle-outline" label={t('settingsPauseAll')} sub={t('settingsPauseAllSub')} value={settings.paused} onChange={togglePause} />
@@ -116,8 +155,13 @@ export default function SettingsScreen() {
       <SectionLabel>{t('settingsAbout')}</SectionLabel>
       <View style={s.card}>
         <Text style={type.body}>{t('settingsAboutText')}</Text>
-        <Text style={[type.small, { marginTop: 8 }]}>{t('appName')} 1.1 · Map data © OpenStreetMap, © CARTO</Text>
+        <Text style={[type.small, { marginTop: 8 }]}>{t('appName')} 1.2 · Map data © OpenFreeMap, © OpenMapTiles, © OpenStreetMap</Text>
       </View>
+      <Pressable onPress={() => router.push('/terms')} style={[s.card, s.row, { marginTop: 10 }]} accessibilityRole="link">
+        <Icon name="document-text-outline" size={20} color={colors.inkSoft} />
+        <Text style={[type.body, { flex: 1, marginStart: 12, fontWeight: '600' }]}>{t('settingsTerms')}</Text>
+        <Icon name={forwardChevron()} size={18} color={colors.muted} />
+      </Pressable>
     </ScrollView>
   );
 }

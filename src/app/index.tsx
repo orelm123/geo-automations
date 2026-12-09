@@ -3,15 +3,15 @@ import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { Redirect, router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
-import { getLog, getSettings, getZones, saveZone, updateSettings } from '../lib/storage';
+import { getLog, getSettings, getZones, saveZone, TERMS_VERSION, updateSettings } from '../lib/storage';
 import { useStored } from '../lib/useStore';
 import { describeConditions } from '../lib/conditions';
 import { getLocationPermissions, syncGeofences } from '../lib/geofencing';
 import { ACTION_ICONS, Rule, Zone } from '../lib/types';
 import { PlaceMap } from '../components/map/PlaceMap';
 import { Badge, Button, Icon, IconButton, Notice, s, SectionLabel } from '../components/ui';
-import { colors, KIND_STYLE, type } from '../theme';
-import { t } from '../i18n';
+import { colors, isDark, KIND_STYLE, type, useThemeVersion } from '../theme';
+import { t, useLanguageVersion } from '../i18n';
 
 function formatRadius(m: number) {
   return m >= 1000 ? t('radiusKm', { km: (m / 1000).toFixed(m % 1000 === 0 ? 0 : 1) }) : t('radiusMeters', { m });
@@ -66,6 +66,8 @@ function PlaceCard({ zone }: { zone: Zone }) {
 }
 
 export default function HomeScreen() {
+  useThemeVersion();
+  useLanguageVersion();
   const insets = useSafeAreaInsets();
   const zones = useStored(getZones);
   const settings = useStored(getSettings);
@@ -93,6 +95,7 @@ export default function HomeScreen() {
   }, [settings.paused]);
 
   if (!settings.onboarded) return <Redirect href="/welcome" />;
+  if (settings.termsAccepted < TERMS_VERSION) return <Redirect href="/terms" />;
 
   const active = zones.filter((z) => z.enabled).length;
   const subtitle = zones.length === 0 ? t('homeSubtitleNone') : active === 1 ? t('homeSubtitleOneActive') : t('homeSubtitleActive', { count: active });
@@ -122,6 +125,7 @@ export default function HomeScreen() {
         {zones.length > 0 ? (
           <View style={{ marginBottom: 6 }}>
             <PlaceMap
+              dark={isDark()}
               height={210}
               me={me}
               places={zones.map((z) => ({ id: z.id, lat: z.latitude, lng: z.longitude, radius: z.radius, color: KIND_STYLE[z.kind].color, label: z.name, dim: !z.enabled, shape: z.shape }))}

@@ -4,13 +4,13 @@ An iPhone and Android app that runs automations when you arrive at or leave a pl
 
 **Example: "Coming home"** (zone: Home, 150 m)
 - On arrive, weekdays 17:00–21:00, once a day:
-  1. 📧 Email your partner "Just got home 🏠" (sent automatically)
-  2. 🟢 WhatsApp Mom "Home safe" (a notification pops up; tap it, press Send)
-  3. ⏰ Reminder "Take the trash out"
-  4. 📱 Open Spotify (tap the notification)
-- On leave: ⏰ "Keys? Wallet? Lights off?"
+  1. Email your partner "Just got home" (sent automatically)
+  2. WhatsApp Mom "Home safe" (a notification pops up; tap it, press Send)
+  3. Reminder "Take the trash out"
+  4. Open Spotify (tap the notification)
+- On leave: reminder "Keys? Wallet? Lights off?"
 
-The activity log then shows: `17:42 Arrived at Home: email ✓, WhatsApp waiting for tap, reminder ✓`.
+The activity log then shows: `17:42 Arrived at Home: email sent, WhatsApp waiting for tap, reminder shown`.
 
 ## What runs automatically
 
@@ -28,7 +28,7 @@ All data (zones, rules, log) stays on the phone.
 
 ## Features
 
-- **Places on a map:** tap the map or drag the pin, search an address, or use your location. Size from 100 m to 2 km. All your places are shown together on the home screen. The map is free OpenStreetMap / CARTO, so no Google Maps key is needed.
+- **Places on a map:** tap the map or drag the pin, search an address, or use your location. Size from 100 m to 2 km. All your places are shown together on the home screen. The map is free OpenFreeMap (OpenStreetMap data) and needs no API key or account. If it can't load, it falls back to plain OpenStreetMap tiles.
 - **Draw a place with your finger:** switch a place from Circle to Draw it and outline any shape on the map (a building, a park, a street). The phone watches a circle around the drawing, and while you're inside that circle the app checks GPS more often to catch the exact border.
 - **Addresses, not coordinates:** each place shows its street address.
 - **Arrive and leave triggers**, working in the background even when the app is closed.
@@ -38,7 +38,10 @@ All data (zones, rules, log) stays on the phone.
 - **Templates** for new places (Coming home, Leaving home, Work, Gym) and place types with their own colors and icons.
 - **Pause all** switch, **Test now** button, and an **Activity** screen where any waiting action can be finished with "Do it now".
 - **Languages:** English, Hebrew, Arabic (right-to-left layout), Russian, Spanish. Picked automatically from the phone, changeable in Settings.
-- A short welcome setup that walks through the permissions.
+- **Dark mode:** follows the phone, or pick Light or Dark in Settings. The map turns dark too.
+- **Terms of use and privacy:** shown on first launch and must be accepted; readable any time from Settings.
+- **Reliable by design:** duplicate arrive/leave reports within 90 seconds are ignored, one failing action never stops the others, Gmail retries once on a weak signal, places are re-registered every time the app opens, and a friendly "Try again" screen replaces any crash.
+- A short welcome setup: language, terms, then permissions, with an animated start screen.
 
 ---
 
@@ -146,6 +149,8 @@ Google shows an "unverified app" warning at sign-in: that's expected for a perso
 
 - **Accuracy:** zones of 150 m or more work best. The phone may take a minute or two to notice you crossed the border, longer when walking slowly or with Wi‑Fi off.
 - **Limits:** an iPhone watches at most 20 zones at once; Android 100.
+- **Changing language** switches the text right away. Switching between a left-to-right and a right-to-left language (for example English and Hebrew) also needs the app to be closed completely and opened again, which the app tells you.
+- **Terms of use:** the text in the app is a starting point, not legal advice. Have a lawyer review it before publishing the app to other people.
 - **Publishing to stores:** Google Play only allows the SMS permission for default SMS apps, so a Play Store version would use one-tap SMS like the iPhone. Installing the APK directly (as above) is fine.
 
 ## Project layout
@@ -153,10 +158,10 @@ Google shows an "unverified app" warning at sign-in: that's expected for a perso
 ```
 index.ts                     entry: registers the background task, then the app
 app.config.ts                app name, permissions, config plugins
-src/app/                     screens (Expo Router): home, place editor, activity, settings, welcome
-src/components/              map (Leaflet), rule/action editors, contact picker, UI kit
+src/app/                     screens (Expo Router): home, place editor, activity, settings, welcome, terms
+src/components/              map (Leaflet + MapLibre), rule/action editors, contact picker, terms, UI kit
 src/i18n/                    translations (en, he, ar, ru, es)
-src/theme.ts                 colors and type styles
+src/theme.ts                 light and dark colors, type styles
 src/lib/backgroundTask.ts    runs when you cross a zone border
 src/lib/engine.ts            checks conditions, runs actions, writes the log
 src/lib/actions.ts           each action type
@@ -165,4 +170,4 @@ src/lib/geofencing.ts        registers zones with the OS
 modules/device-actions/      small Android module: direct SMS + installed apps list
 ```
 
-Commands: `npm run typecheck`, `npx expo lint`, `npx expo start`. After updating Leaflet, run `node scripts/build-map-assets.js`.
+Commands: `npm run typecheck`, `npx expo lint`, `npx expo start`. After updating Leaflet or MapLibre, run `node scripts/build-map-assets.js`.

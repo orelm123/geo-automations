@@ -6,8 +6,8 @@ import { runPendingTap } from '../lib/notifications';
 import { hhmm } from '../lib/conditions';
 import { ACTION_ICONS, ActionStatus, LogEntry } from '../lib/types';
 import { Icon, s } from '../components/ui';
-import { colors, radius, type } from '../theme';
-import { t } from '../i18n';
+import { colors, radius, type, useThemeVersion } from '../theme';
+import { getLanguage, t, useLanguageVersion } from '../i18n';
 
 const STATUS: Record<ActionStatus, { key: 'logSent' | 'logWaiting' | 'logFailed' | 'logSent'; color: string; soft: string; icon: string }> = {
   sent: { key: 'logSent', color: colors.arrive, soft: colors.arriveSoft, icon: 'checkmark' },
@@ -68,6 +68,8 @@ function Entry({ e }: { e: LogEntry }) {
 }
 
 export default function LogScreen() {
+  const themeVersion = useThemeVersion();
+  useLanguageVersion();
   const log = useStored(getLog);
   const sections: { title: string; data: LogEntry[] }[] = [];
   for (const e of log) {
@@ -98,6 +100,7 @@ export default function LogScreen() {
         }}
       />
       <SectionList
+        extraData={`${themeVersion}:${getLanguage()}`}
         sections={sections}
         keyExtractor={(e) => e.id}
         contentContainerStyle={s.content}

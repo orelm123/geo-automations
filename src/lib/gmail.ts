@@ -114,11 +114,23 @@ export function buildMime(to: string, subject: string, body: string): string {
 
 export async function sendGmail(to: string, subject: string, body: string): Promise<void> {
   const token = await getAccessToken();
-  const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ raw: base64Url(buildMime(to, subject, body)) }),
-  });
+  const raw = base64Url(buildMime(to, subject, body));
+  const send = () =>
+    fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ raw }),
+    });
+
+  // A weak signal right at the door is common: try once more after a short wait.
+  let res: Response;
+  try {
+    res = await send();
+    if (res.status >= 500 || res.status === 429) throw new Error(`retry ${res.status}`);
+  } catch {
+    await new Promise((r) => setTimeout(r, 4000));
+    res = await send();
+  }
   if (!res.ok) {
     const text = await res.text();
     throw new Error(`Gmail error ${res.status}: ${text.slice(0, 200)}`);

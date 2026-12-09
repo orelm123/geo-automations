@@ -1,7 +1,7 @@
 import { ComponentType, Ref, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { WebView as RNWebView } from 'react-native-webview';
-import { LEAFLET_CSS, LEAFLET_JS } from './leafletAssets';
+import { LEAFLET_CSS, LEAFLET_JS, MAPLIBRE_CSS, MAPLIBRE_JS, MAPLIBRE_LEAFLET_JS } from './leafletAssets';
 import { colors, radius as r } from '../../theme';
 import { t } from '../../i18n';
 
@@ -32,17 +32,24 @@ type Props = {
   /** Freehand drawing mode: the finger draws an outline instead of moving the map. */
   drawing?: boolean;
   onShape?: (points: Pt[]) => void;
+  /** Dark map style for dark mode. */
+  dark?: boolean;
 };
 
 type MapState = { places: MapPlace[]; pin: MapPin | null; me: { lat: number; lng: number } | null; drawing: boolean };
 
-// The map runs Leaflet (open-source) inside a WebView with free CARTO / OpenStreetMap
-// tiles, so it needs no Google Maps key and looks the same on iPhone and Android.
-function buildHtml(initial: MapState) {
+// The map runs Leaflet + MapLibre (open-source) inside a WebView with free
+// OpenFreeMap map data (no API key, no sign-up), so it looks the same on
+// iPhone and Android. If the phone can't run MapLibre, it falls back to
+// plain OpenStreetMap images.
+function buildHtml(initial: MapState, dark: boolean) {
+  const bg = dark ? '#1B1E21' : '#EAE6DE';
   return `<!DOCTYPE html><html dir="ltr"><head>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <style>${LEAFLET_CSS}
-html,body,#map{margin:0;padding:0;height:100%;width:100%;background:#EAE6DE;}
+${MAPLIBRE_CSS}
+html,body,#map{margin:0;padding:0;height:100%;width:100%;background:${bg};}
+.leaflet-container{background:${bg}}
 .leaflet-control-attribution{font-size:9px;background:rgba(255,255,255,.7)!important}
 .pin{width:30px;height:30px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.3)}
 .pin:after{content:'';position:absolute;width:10px;height:10px;border-radius:50%;background:#fff;left:7px;top:7px}
@@ -52,15 +59,32 @@ html,body,#map{margin:0;padding:0;height:100%;width:100%;background:#EAE6DE;}
 #off{display:none;position:absolute;z-index:999;left:10px;right:10px;top:10px;padding:8px 10px;border-radius:10px;background:rgba(22,24,27,.8);color:#fff;font:13px -apple-system,Roboto,sans-serif;text-align:center}
 </style></head><body><div id="map"></div><div id="off"></div><div id="hint"></div>
 <script>${LEAFLET_JS}</script>
+<script>${MAPLIBRE_JS}</script>
+<script>${MAPLIBRE_LEAFLET_JS}</script>
 <script>
 (function(){
   var send=function(o){window.ReactNativeWebView&&window.ReactNativeWebView.postMessage(JSON.stringify(o));};
   var state=${JSON.stringify(initial)};
   var map=L.map('map',{zoomControl:false,attributionControl:true});
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:20,attribution:'&copy; OpenStreetMap &copy; CARTO'})
-   .on('tileerror',function(){var o=document.getElementById('off');o.textContent=${JSON.stringify(t('zoneMapOffline'))};o.style.display='block';})
-   .on('tileload',function(){document.getElementById('off').style.display='none';})
-   .addTo(map);
+  var off=document.getElementById('off');
+  function showOffline(){off.textContent=${JSON.stringify(t('zoneMapOffline'))};off.style.display='block';}
+  function osmFallback(){
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'})
+     .on('tileerror',showOffline).on('tileload',function(){off.style.display='none';}).addTo(map);
+  }
+  var attribution='<a href="https://openfreemap.org">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/">OpenMapTiles</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+  var styles=${JSON.stringify(dark ? ['https://tiles.openfreemap.org/styles/dark', 'https://tiles.openfreemap.org/styles/positron'] : ['https://tiles.openfreemap.org/styles/positron'])};
+  try{
+    var gl=L.maplibreGL({style:styles[0],attribution:attribution,interactive:false}).addTo(map);
+    var glMap=gl.getMaplibreMap(), styleIdx=0;
+    glMap.on('error',function(e){
+      var msg=String((e&&e.error&&e.error.message)||'');
+      // Style not available: try the next one. Network trouble: say the map needs internet.
+      if(!glMap.isStyleLoaded()&&styleIdx<styles.length-1){styleIdx++;glMap.setStyle(styles[styleIdx]);return;}
+      if(/fetch|network|Failed|load/i.test(msg)) showOffline();
+    });
+    glMap.on('data',function(){off.style.display='none';});
+  }catch(err){ osmFallback(); }
   var placesLayer=L.layerGroup().addTo(map), pinCircle=null, pinMarker=null, meMarker=null;
   function pinIcon(c){return L.divIcon({className:'',html:'<div class="pin" style="background:'+c+'"></div>',iconSize:[30,30],iconAnchor:[15,34]});}
   function drawPlaces(){
@@ -136,13 +160,13 @@ html,body,#map{margin:0;padding:0;height:100%;width:100%;background:#EAE6DE;}
 </script></body></html>`;
 }
 
-export function PlaceMap({ places = [], pin, focusKey = 0, me = null, height, onPick, onSelectPlace, onTouching, drawing = false, onShape }: Props) {
+export function PlaceMap({ places = [], pin, focusKey = 0, me = null, height, onPick, onSelectPlace, onTouching, drawing = false, onShape, dark = false }: Props) {
   const ref = useRef<WebViewHandle>(null);
   const [ready, setReady] = useState(false);
   const state: MapState = { places, pin: pin ?? null, me, drawing };
   const stateJson = JSON.stringify(state);
   // The page is built once; later changes are pushed in with injectJavaScript.
-  const html = useMemo(() => buildHtml(state), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const html = useMemo(() => buildHtml(state, dark), [dark]); // eslint-disable-line react-hooks/exhaustive-deps
   const lastFocus = useRef(focusKey);
 
   useEffect(() => {
@@ -169,7 +193,7 @@ export function PlaceMap({ places = [], pin, focusKey = 0, me = null, height, on
 
   return (
     <View
-      style={[styles.wrap, { height }]}
+      style={[styles.wrap, { height, backgroundColor: colors.mapBg }]}
       onTouchStart={() => onTouching?.(true)}
       onTouchEnd={() => onTouching?.(false)}
       onTouchCancel={() => onTouching?.(false)}
@@ -190,7 +214,7 @@ export function PlaceMap({ places = [], pin, focusKey = 0, me = null, height, on
         onRenderProcessGone={() => ref.current?.reload()}
       />
       {!ready ? (
-        <View style={[StyleSheet.absoluteFill, styles.loading]} pointerEvents="none">
+        <View style={[StyleSheet.absoluteFill, styles.loading, { backgroundColor: colors.mapBg }]} pointerEvents="none">
           <Text style={{ color: colors.muted }}>…</Text>
         </View>
       ) : null}
@@ -199,7 +223,7 @@ export function PlaceMap({ places = [], pin, focusKey = 0, me = null, height, on
 }
 
 const styles = StyleSheet.create({
-  wrap: { borderRadius: r.lg, overflow: 'hidden', backgroundColor: '#EAE6DE' },
+  wrap: { borderRadius: r.lg, overflow: 'hidden', backgroundColor: 'transparent' },
   web: { flex: 1, backgroundColor: 'transparent' },
-  loading: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#EAE6DE' },
+  loading: { alignItems: 'center', justifyContent: 'center' },
 });

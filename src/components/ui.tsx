@@ -13,7 +13,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, shadow, type } from '../theme';
+import { colors, onThemeRebuild, radius, shadow, type } from '../theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -178,7 +178,8 @@ export function Divider() {
   return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.line, marginVertical: 10 }} />;
 }
 
-export const s = StyleSheet.create({
+function buildStyles() {
+  return StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 18, paddingBottom: 60 },
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: 16, marginBottom: 12, ...shadow },
@@ -217,3 +218,9 @@ export const s = StyleSheet.create({
   notice: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.md, padding: 14, marginBottom: 14 },
   noticeText: { flex: 1, fontSize: 14, lineHeight: 20 },
 });
+}
+
+/** Shared styles. Rebuilt in place when the theme switches, so `s.card` always matches it. */
+export const s = buildStyles();
+onThemeRebuild(() => Object.assign(s, buildStyles()));
+
