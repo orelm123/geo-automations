@@ -1,146 +1,219 @@
-import { ReactNode } from 'react';
-import { Pressable, StyleSheet, Switch, Text, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
+import { ComponentProps, ReactNode } from 'react';
+import {
+  ActivityIndicator,
+  I18nManager,
+  Pressable,
+  StyleProp,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  TextInputProps,
+  View,
+  ViewStyle,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { colors, radius, shadow, type } from '../theme';
 
-export const colors = {
-  bg: '#F4F6FA',
-  card: '#FFFFFF',
-  text: '#111827',
-  muted: '#6B7280',
-  border: '#E5E7EB',
-  primary: '#2563EB',
-  primarySoft: '#DBEAFE',
-  danger: '#DC2626',
-  success: '#16A34A',
-  warning: '#D97706',
-  warningSoft: '#FEF3C7',
-};
+export type IconName = ComponentProps<typeof Ionicons>['name'];
 
-export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
-  return <View style={[styles.card, style]}>{children}</View>;
+export function Icon({ name, size = 20, color = colors.ink }: { name: string; size?: number; color?: string }) {
+  return <Ionicons name={name as IconName} size={size} color={color} />;
 }
 
-export function SectionTitle({ children }: { children: ReactNode }) {
-  return <Text style={styles.sectionTitle}>{children}</Text>;
+/** Chevron that points "forward" in both left-to-right and right-to-left layouts. */
+export const forwardChevron = () => (I18nManager.isRTL ? 'chevron-back' : 'chevron-forward');
+
+export function Card({ children, style, onPress }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void }) {
+  if (onPress) {
+    return (
+      <Pressable onPress={onPress} style={({ pressed }) => [s.card, style, pressed && { opacity: 0.85, transform: [{ scale: 0.99 }] }]}>
+        {children}
+      </Pressable>
+    );
+  }
+  return <View style={[s.card, style]}>{children}</View>;
 }
+
+export function SectionLabel({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[{ marginTop: 18, marginBottom: 10, paddingHorizontal: 4 }, style]}>
+      <Text style={type.label}>{children}</Text>
+    </View>
+  );
+}
+
+type ButtonVariant = 'primary' | 'accent' | 'soft' | 'ghost' | 'danger';
 
 export function Button({
   title,
   onPress,
   variant = 'primary',
+  icon,
   disabled,
+  loading,
   small,
+  style,
 }: {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'danger' | 'ghost';
+  variant?: ButtonVariant;
+  icon?: string;
   disabled?: boolean;
+  loading?: boolean;
   small?: boolean;
+  style?: StyleProp<ViewStyle>;
 }) {
-  const bg = { primary: colors.primary, secondary: colors.primarySoft, danger: '#FEE2E2', ghost: 'transparent' }[variant];
-  const fg = { primary: '#fff', secondary: colors.primary, danger: colors.danger, ghost: colors.primary }[variant];
+  const palette: Record<ButtonVariant, { bg: string; fg: string }> = {
+    primary: { bg: colors.primary, fg: colors.white },
+    accent: { bg: colors.accent, fg: colors.white },
+    soft: { bg: colors.primarySoft, fg: colors.primary },
+    ghost: { bg: 'transparent', fg: colors.primary },
+    danger: { bg: colors.dangerSoft, fg: colors.danger },
+  };
+  const p = palette[variant];
   return (
     <Pressable
       onPress={onPress}
-      disabled={disabled}
+      disabled={disabled || loading}
+      accessibilityRole="button"
       style={({ pressed }) => [
-        styles.button,
-        small && styles.buttonSmall,
-        { backgroundColor: bg, opacity: disabled ? 0.4 : pressed ? 0.75 : 1 },
+        s.button,
+        small && s.buttonSmall,
+        { backgroundColor: p.bg, opacity: disabled ? 0.45 : pressed ? 0.8 : 1 },
+        style,
       ]}
     >
-      <Text style={[styles.buttonText, small && { fontSize: 14 }, { color: fg }]}>{title}</Text>
+      {loading ? (
+        <ActivityIndicator color={p.fg} />
+      ) : (
+        <View style={s.row}>
+          {icon ? <Icon name={icon} size={small ? 16 : 19} color={p.fg} /> : null}
+          <Text style={[s.buttonText, small && { fontSize: 14 }, { color: p.fg }, icon ? { marginStart: 8 } : null]}>{title}</Text>
+        </View>
+      )}
     </Pressable>
   );
 }
 
-export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+export function IconButton({ icon, onPress, color = colors.ink, bg = colors.surface, size = 40, label }: { icon: string; onPress: () => void; color?: string; bg?: string; size?: number; label?: string }) {
   return (
-    <Pressable onPress={onPress} style={[styles.chip, selected && styles.chipSelected]}>
-      <Text style={[styles.chipText, selected && { color: '#fff' }]}>{label}</Text>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={6}
+      style={({ pressed }) => [{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 }]}
+    >
+      <Icon name={icon} size={size * 0.5} color={color} />
     </Pressable>
   );
 }
 
-export function Field({ label, hint, ...props }: TextInputProps & { label: string; hint?: string }) {
+export function Chip({ label, selected, onPress, icon, color = colors.primary }: { label: string; selected: boolean; onPress: () => void; icon?: string; color?: string }) {
   return (
-    <View style={{ marginBottom: 12 }}>
-      <Text style={styles.label}>{label}</Text>
-      <TextInput placeholderTextColor="#9CA3AF" style={[styles.input, props.multiline && { minHeight: 70, textAlignVertical: 'top' }]} {...props} />
-      {hint ? <Text style={styles.hint}>{hint}</Text> : null}
+    <Pressable onPress={onPress} style={[s.chip, selected && { backgroundColor: color, borderColor: color }]}>
+      {icon ? <Icon name={icon} size={15} color={selected ? colors.white : colors.inkSoft} /> : null}
+      <Text style={[s.chipText, selected && { color: colors.white }, icon ? { marginStart: 6 } : null]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function Badge({ icon, color, soft, size = 44 }: { icon: string; color: string; soft: string; size?: number }) {
+  return (
+    <View style={{ width: size, height: size, borderRadius: size * 0.32, backgroundColor: soft, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name={icon} size={size * 0.48} color={color} />
     </View>
   );
 }
 
-export function ToggleRow({ label, value, onChange, sub }: { label: string; value: boolean; onChange: (v: boolean) => void; sub?: string }) {
+export function Field({ label, hint, style, ...props }: TextInputProps & { label?: string; hint?: string }) {
   return (
-    <View style={styles.toggleRow}>
+    <View style={{ marginBottom: 14 }}>
+      {label ? <Text style={s.fieldLabel}>{label}</Text> : null}
+      <TextInput
+        placeholderTextColor={colors.muted}
+        style={[s.input, props.multiline && { minHeight: 84, textAlignVertical: 'top' }, style]}
+        {...props}
+      />
+      {hint ? <Text style={s.hint}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+export function ToggleRow({ label, value, onChange, sub, icon }: { label: string; value: boolean; onChange: (v: boolean) => void; sub?: string; icon?: string }) {
+  return (
+    <View style={s.toggleRow}>
+      {icon ? (
+        <View style={{ marginEnd: 12 }}>
+          <Icon name={icon} size={20} color={colors.inkSoft} />
+        </View>
+      ) : null}
       <View style={{ flex: 1 }}>
-        <Text style={styles.toggleLabel}>{label}</Text>
-        {sub ? <Text style={styles.hint}>{sub}</Text> : null}
+        <Text style={s.toggleLabel}>{label}</Text>
+        {sub ? <Text style={s.hint}>{sub}</Text> : null}
       </View>
-      <Switch value={value} onValueChange={onChange} />
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.primary, false: colors.line }} thumbColor={colors.white} ios_backgroundColor={colors.line} />
     </View>
   );
 }
 
-export function Banner({ text, actionTitle, onAction }: { text: string; actionTitle?: string; onAction?: () => void }) {
+export function Notice({ text, tone = 'warning', actionTitle, onAction, icon = 'alert-circle' }: { text: string; tone?: 'warning' | 'info'; actionTitle?: string; onAction?: () => void; icon?: string }) {
+  const bg = tone === 'warning' ? colors.warningSoft : colors.primarySoft;
+  const fg = tone === 'warning' ? colors.warning : colors.primary;
   return (
-    <View style={styles.banner}>
-      <Text style={styles.bannerText}>{text}</Text>
-      {actionTitle && onAction ? <Button small title={actionTitle} onPress={onAction} /> : null}
+    <View style={[s.notice, { backgroundColor: bg }]}>
+      <Icon name={icon} size={20} color={fg} />
+      <Text style={[s.noticeText, { color: colors.inkSoft }]}>{text}</Text>
+      {actionTitle && onAction ? (
+        <Pressable onPress={onAction} hitSlop={8}>
+          <Text style={{ color: fg, fontWeight: '700' }}>{actionTitle}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
-export const styles = StyleSheet.create({
+export function Divider() {
+  return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.line, marginVertical: 10 }} />;
+}
+
+export const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: 16, paddingBottom: 48 },
-  card: {
-    backgroundColor: colors.card,
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  sectionTitle: { fontSize: 13, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', marginBottom: 8, marginTop: 8 },
-  button: { paddingVertical: 12, paddingHorizontal: 16, borderRadius: 10, alignItems: 'center' },
-  buttonSmall: { paddingVertical: 7, paddingHorizontal: 12 },
-  buttonText: { fontSize: 16, fontWeight: '600' },
-  chip: {
-    paddingVertical: 6,
-    paddingHorizontal: 11,
-    borderRadius: 16,
-    backgroundColor: '#EEF2F7',
-    marginRight: 6,
-    marginBottom: 6,
-  },
-  chipSelected: { backgroundColor: colors.primary },
-  chipText: { color: colors.text, fontWeight: '500' },
-  label: { fontSize: 14, fontWeight: '600', color: colors.text, marginBottom: 6 },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 16,
-    color: colors.text,
-    backgroundColor: '#fff',
-  },
-  hint: { fontSize: 12, color: colors.muted, marginTop: 4 },
-  toggleRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6 },
-  toggleLabel: { fontSize: 16, color: colors.text, fontWeight: '500' },
-  banner: {
-    backgroundColor: colors.warningSoft,
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
-    gap: 8,
-  },
-  bannerText: { color: '#92400E', fontSize: 14 },
+  content: { padding: 18, paddingBottom: 60 },
+  card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: 16, marginBottom: 12, ...shadow },
   row: { flexDirection: 'row', alignItems: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap' },
-  title: { fontSize: 17, fontWeight: '700', color: colors.text },
-  muted: { color: colors.muted, fontSize: 14 },
+  button: { minHeight: 50, paddingHorizontal: 18, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  buttonSmall: { minHeight: 38, paddingHorizontal: 14, borderRadius: radius.sm + 2 },
+  buttonText: { fontSize: 16, fontWeight: '700' },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 13,
+    borderRadius: radius.pill,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    marginEnd: 8,
+    marginBottom: 8,
+  },
+  chipText: { color: colors.inkSoft, fontWeight: '600', fontSize: 14 },
+  fieldLabel: { fontSize: 14, fontWeight: '700', color: colors.ink, marginBottom: 7 },
+  input: {
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.md,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 16,
+    color: colors.ink,
+    backgroundColor: colors.surface,
+  },
+  hint: { fontSize: 13, color: colors.muted, marginTop: 5, lineHeight: 18 },
+  toggleRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8 },
+  toggleLabel: { fontSize: 16, color: colors.ink, fontWeight: '600' },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.md, padding: 14, marginBottom: 14 },
+  noticeText: { flex: 1, fontSize: 14, lineHeight: 20 },
 });

@@ -4,14 +4,15 @@ import * as IntentLauncher from 'expo-intent-launcher';
 import * as SMS from 'expo-sms';
 import { Platform } from 'react-native';
 import { updateLogResult } from './storage';
+import { t } from '../i18n';
 
 export const CHANNEL_ID = 'automations';
 
-/** What to do when the user taps a "one tap" notification. */
+/** What happens when the user taps a "one tap" notification (or "Do it now"). */
 export type TapAction =
   | { kind: 'openUrl'; url: string }
   | { kind: 'openApp'; androidPackage?: string; url?: string }
-  | { kind: 'smsCompose'; to: string; body: string };
+  | { kind: 'smsCompose'; to: string[]; body: string };
 
 type TapData = { tap?: TapAction; logId?: string; resultIndex?: number };
 
@@ -24,6 +25,17 @@ Notifications.setNotificationHandler({
   }),
 });
 
+export async function setupNotificationChannel() {
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+      name: 'Automations',
+      // eslint-disable-next-line import/namespace -- exported via a re-export the linter can't follow
+      importance: Notifications.AndroidImportance.HIGH,
+      vibrationPattern: [0, 200, 100, 200],
+    });
+  }
+}
+
 /** Asks once at startup so reminders and one-tap actions can show up. */
 export async function ensureNotificationPermission() {
   await setupNotificationChannel();
@@ -31,19 +43,9 @@ export async function ensureNotificationPermission() {
   if (!perm.granted && perm.canAskAgain) await Notifications.requestPermissionsAsync();
 }
 
-export async function setupNotificationChannel() {
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-      name: 'Automations',
-      importance: Notifications.AndroidImportance.HIGH,
-      vibrationPattern: [0, 200, 100, 200],
-    });
-  }
-}
-
 export async function showNotification(title: string, body: string, data: TapData = {}) {
   const perm = await Notifications.getPermissionsAsync();
-  if (!perm.granted) throw new Error('Notifications are turned off. Allow them in the app Settings screen.');
+  if (!perm.granted) throw new Error(t('errNotifOff'));
   await Notifications.scheduleNotificationAsync({
     content: { title, body, data, sound: true },
     trigger: Platform.OS === 'android' ? { channelId: CHANNEL_ID } : null,
@@ -63,7 +65,7 @@ export async function performTap(tap: TapAction) {
       if (tap.url) await Linking.openURL(tap.url);
       return;
     case 'smsCompose':
-      await SMS.sendSMSAsync([tap.to], tap.body);
+      await SMS.sendSMSAsync(tap.to, tap.body);
       return;
   }
 }
@@ -77,27 +79,27 @@ export async function handleNotificationResponse(response: Notifications.Notific
   if (handled.has(id)) return;
   handled.add(id);
   const data = response.notification.request.content.data as TapData;
-  if (!data?.tap) return;
   try {
+    if (!data?.tap) return;
     await performTap(data.tap);
     if (data.logId != null && data.resultIndex != null) {
-      updateLogResult(data.logId, data.resultIndex, { status: 'sent', detail: 'Opened from notification' });
+      updateLogResult(data.logId, data.resultIndex, { status: 'sent', detail: t('logOpenedNotif') });
     }
   } catch (e) {
-    if (data.logId != null && data.resultIndex != null) {
-      updateLogResult(data.logId, data.resultIndex, { status: 'failed', detail: String(e) });
+    if (data?.logId != null && data.resultIndex != null) {
+      updateLogResult(data.logId, data.resultIndex, { status: 'failed', detail: e instanceof Error ? e.message : String(e) });
     }
   } finally {
     Notifications.clearLastNotificationResponse();
   }
 }
 
-/** Finishes a "waiting for tap" action from the activity log. */
+/** Finishes a "waiting for tap" action from the Activity screen. */
 export async function runPendingTap(logId: string, resultIndex: number, tap: TapAction) {
   try {
     await performTap(tap);
-    updateLogResult(logId, resultIndex, { status: 'sent', detail: 'Opened from the log' });
+    updateLogResult(logId, resultIndex, { status: 'sent', detail: t('logOpenedLog') });
   } catch (e) {
-    updateLogResult(logId, resultIndex, { status: 'failed', detail: String(e) });
+    updateLogResult(logId, resultIndex, { status: 'failed', detail: e instanceof Error ? e.message : String(e) });
   }
 }

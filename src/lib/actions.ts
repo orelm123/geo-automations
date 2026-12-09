@@ -3,97 +3,153 @@ import { canSendSmsDirectly, sendSmsDirectly } from '../../modules/device-action
 import { fillTemplate } from './conditions';
 import { sendGmail } from './gmail';
 import { performTap, showNotification, TapAction } from './notifications';
-import type { Action, ActionResult, TriggerKind } from './types';
+import { toInternational } from './phone';
+import type { Action, ActionResult, ActionType, Recipient, TriggerKind } from './types';
+import { t, TranslationKey } from '../i18n';
 
 export type RunContext = {
   zone: string;
   trigger: TriggerKind;
   logId: string;
-  resultIndex: number;
+  /** Index in the log entry where this action's results start. */
+  baseIndex: number;
   /**
-   * The app is open (e.g. the "Test" button): do one-tap actions right away
-   * instead of posting a notification. Only the first one can run directly,
-   * because after it the other app is in front.
+   * The app is open (the "Test now" button): do the first one-tap action right
+   * away instead of posting a notification. Only the first one, because after
+   * it the other app is in front.
    */
   interactive?: { used: boolean };
 };
 
-function digitsOnly(phone: string) {
-  return phone.replace(/[^\d]/g, '');
+export function recipientLabel(r: Recipient): string {
+  return r.name.trim() || r.value;
+}
+
+export function whoLabel(list: Recipient[]): string {
+  if (list.length === 0) return '…';
+  if (list.length <= 2) return list.map(recipientLabel).join(', ');
+  return `${recipientLabel(list[0])}, ${recipientLabel(list[1])} +${list.length - 2}`;
 }
 
 export function whatsappUrl(phone: string, text: string) {
-  return `https://wa.me/${digitsOnly(phone)}?text=${encodeURIComponent(text)}`;
+  return `https://wa.me/${toInternational(phone)}?text=${encodeURIComponent(text)}`;
+}
+
+export function actionTypeName(type: ActionType): string {
+  return t(`action_${type}` as TranslationKey);
 }
 
 export function describeAction(a: Action): string {
   switch (a.type) {
     case 'email':
-      return `Email ${a.to}`;
+      return t('actionSummaryEmail', { who: whoLabel(a.to) });
     case 'sms':
-      return `SMS ${a.to}`;
+      return t('actionSummarySms', { who: whoLabel(a.to) });
     case 'whatsapp':
-      return `WhatsApp ${a.phone}`;
+      return t('actionSummaryWhatsapp', { who: whoLabel(a.to) });
     case 'reminder':
-      return `Reminder: ${a.text}`;
+      return t('actionSummaryReminder', { text: a.text });
     case 'openApp':
-      return `Open ${a.appName}`;
+      return t('actionSummaryOpen', { app: a.appName });
   }
+}
+
+function errorText(e: unknown) {
+  return e instanceof Error ? e.message : String(e);
 }
 
 /**
- * Runs one action. Fully automatic where the phone allows it; otherwise it
- * posts a notification that finishes the action with one tap.
+ * Runs one action and returns one result per recipient (or one result for
+ * actions without recipients). Fully automatic where the phone allows it;
+ * otherwise it posts a notification that finishes the action with one tap.
  */
-export async function runAction(a: Action, ctx: RunContext): Promise<ActionResult> {
-  const fill = (t: string) => fillTemplate(t, ctx);
-  const label = describeAction(a);
-  const where = ctx.trigger === 'enter' ? `Arrived at ${ctx.zone}` : `Left ${ctx.zone}`;
-  // One-tap actions: run now if the app is open, otherwise notify and wait for a tap.
-  const needsTap = async (title: string, body: string, tap: TapAction): Promise<ActionResult> => {
-    if (ctx.interactive && !ctx.interactive.used) {
-      ctx.interactive.used = true;
-      await performTap(tap);
-      return { type: a.type, label, status: 'sent', detail: 'Opened directly (app was open)' };
+export async function runAction(a: Action, ctx: RunContext): Promise<ActionResult[]> {
+  const where = ctx.trigger === 'enter' ? t('notifArrived', { zone: ctx.zone }) : t('notifLeft', { zone: ctx.zone });
+  const fill = (text: string, name?: string) => fillTemplate(text, { zone: ctx.zone, trigger: ctx.trigger, name });
+  const results: ActionResult[] = [];
+
+  const oneTap = async (label: string, body: string, tap: TapAction) => {
+    const index = ctx.baseIndex + results.length;
+    try {
+      if (ctx.interactive && !ctx.interactive.used) {
+        ctx.interactive.used = true;
+        await performTap(tap);
+        results.push({ type: a.type, label, status: 'sent', detail: t('logOpenedDirect') });
+        return;
+      }
+      await showNotification(where, body, { tap, logId: ctx.logId, resultIndex: index });
+      results.push({ type: a.type, label, status: 'waiting_tap', tap });
+    } catch (e) {
+      results.push({ type: a.type, label, status: 'failed', detail: errorText(e), tap });
     }
-    await showNotification(title, body, { tap, logId: ctx.logId, resultIndex: ctx.resultIndex });
-    return { type: a.type, label, status: 'waiting_tap', tap };
   };
 
-  try {
-    switch (a.type) {
-      case 'email': {
-        await sendGmail(a.to, fill(a.subject), fill(a.body));
-        return { type: a.type, label, status: 'sent' };
-      }
-      case 'sms': {
-        const body = fill(a.body);
-        if (Platform.OS === 'android' && canSendSmsDirectly()) {
-          await sendSmsDirectly(a.to, body);
-          return { type: a.type, label, status: 'sent' };
+  switch (a.type) {
+    case 'email': {
+      for (const r of a.to) {
+        const label = t('actionSummaryEmail', { who: recipientLabel(r) });
+        try {
+          await sendGmail(r.value, fill(a.subject, r.name), fill(a.body, r.name));
+          results.push({ type: a.type, label, status: 'sent' });
+        } catch (e) {
+          results.push({ type: a.type, label, status: 'failed', detail: errorText(e) });
         }
-        // iPhone: Apple doesn't allow apps to send SMS silently.
-        return needsTap(`${where}: text ${a.to}`, `Tap to send: "${body}"`, { kind: 'smsCompose', to: a.to, body });
       }
-      case 'whatsapp': {
-        const body = fill(a.body);
-        // WhatsApp has no automatic sending for personal accounts.
-        return needsTap(`${where}: WhatsApp ${a.phone}`, `Tap to send: "${body}"`, { kind: 'openUrl', url: whatsappUrl(a.phone, body) });
-      }
-      case 'reminder': {
-        await showNotification(`⏰ ${where}`, fill(a.text));
-        return { type: a.type, label, status: 'sent' };
-      }
-      case 'openApp': {
-        // Phones block apps from opening other apps from the background.
-        return needsTap(where, `Tap to open ${a.appName}`, { kind: 'openApp', androidPackage: a.androidPackage, url: a.url });
-      }
+      break;
     }
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    // Let the user know something didn't go out.
-    await showNotification(`⚠️ ${where}: ${label} failed`, msg).catch(() => {});
-    return { type: a.type, label, status: 'failed', detail: msg };
+    case 'sms': {
+      const direct = Platform.OS === 'android' && canSendSmsDirectly();
+      for (const r of a.to) {
+        const label = t('actionSummarySms', { who: recipientLabel(r) });
+        const body = fill(a.body, r.name);
+        if (direct) {
+          try {
+            await sendSmsDirectly(r.value, body);
+            results.push({ type: a.type, label, status: 'sent' });
+          } catch (e) {
+            results.push({ type: a.type, label, status: 'failed', detail: errorText(e) });
+          }
+        } else {
+          // iPhone (or SMS not allowed): Apple doesn't let apps send SMS silently.
+          await oneTap(label, t('notifTapToSend', { who: recipientLabel(r), text: body }), { kind: 'smsCompose', to: [r.value], body });
+        }
+      }
+      break;
+    }
+    case 'whatsapp': {
+      // WhatsApp has no automatic sending for personal accounts.
+      for (const r of a.to) {
+        const label = t('actionSummaryWhatsapp', { who: recipientLabel(r) });
+        const body = fill(a.body, r.name);
+        await oneTap(label, t('notifTapToSend', { who: recipientLabel(r), text: body }), { kind: 'openUrl', url: whatsappUrl(r.value, body) });
+      }
+      break;
+    }
+    case 'reminder': {
+      const label = describeAction(a);
+      try {
+        await showNotification(where, fill(a.text));
+        results.push({ type: a.type, label, status: 'sent' });
+      } catch (e) {
+        results.push({ type: a.type, label, status: 'failed', detail: errorText(e) });
+      }
+      break;
+    }
+    case 'openApp': {
+      // Phones block apps from opening other apps from the background.
+      await oneTap(describeAction(a), t('notifTapToOpen', { app: a.appName }), {
+        kind: 'openApp',
+        androidPackage: a.androidPackage,
+        url: a.url,
+      });
+      break;
+    }
   }
-}
 
+  // Let the user know when something didn't go out.
+  const failed = results.filter((r) => r.status === 'failed');
+  if (failed.length > 0) {
+    await showNotification(t('notifFailed', { what: failed.map((f) => f.label).join(', ') }), failed[0].detail ?? '').catch(() => {});
+  }
+  return results;
+}

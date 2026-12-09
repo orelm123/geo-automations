@@ -22,18 +22,22 @@ The activity log then shows: `17:42 Arrived at Home: email ✓, WhatsApp waiting
 | Reminder | Automatic | Automatic |
 | Open app | One tap (phones block apps opening other apps in the background) | One tap |
 
-Message text can use `{zone}`, `{time}`, `{date}` and `{event}` ("arrived at" or "left").
+Message text can use `{name}` (the person's first name), `{zone}`, `{time}`, `{date}` and `{event}` ("arrived at" or "left"). The message editor has buttons that insert them.
 
 All data (zones, rules, log) stays on the phone.
 
-## Features (v1)
+## Features
 
-- Zones on a map: tap to drop the pin, search an address, or use your location; radius 100 m to 5 km
-- Arrive and leave triggers, working in the background even when the app is closed
-- Actions: Gmail email, SMS, WhatsApp, reminder, open app (Android shows a picker of your installed apps)
-- Conditions per trigger: days of week, time window (can cross midnight), at most once a day
-- "Test these actions now" button for each trigger
-- Activity log with the result of each action
+- **Places on a map:** tap the map or drag the pin, search an address, or use your location. Size from 100 m to 2 km. All your places are shown together on the home screen. The map is free OpenStreetMap / CARTO, so no Google Maps key is needed.
+- **Addresses, not coordinates:** each place shows its street address.
+- **Arrive and leave triggers**, working in the background even when the app is closed.
+- **Actions:** Gmail email, SMS, WhatsApp, reminder, open app (Android lists your installed apps).
+- **Contacts:** choose several people from your contacts for the same message; `{name}` puts each person's first name in the text.
+- **Conditions per trigger:** days of the week, hours (with a time picker, can cross midnight), at most once a day.
+- **Templates** for new places (Coming home, Leaving home, Work, Gym) and place types with their own colors and icons.
+- **Pause all** switch, **Test now** button, and an **Activity** screen where any waiting action can be finished with "Do it now".
+- **Languages:** English, Hebrew, Arabic (right-to-left layout), Russian, Spanish. Picked automatically from the phone, changeable in Settings.
+- A short welcome setup that walks through the permissions.
 
 ---
 
@@ -55,7 +59,7 @@ The app uses native features (background location, maps, direct SMS, Google sign
    npx eas-cli@latest login
    npx eas-cli@latest init      # links the project to your Expo account
    ```
-4. Copy `.env.example` to `.env` and fill it in (steps 3 and 4 below). You can skip it for a first try: everything works except Gmail, and the Android map shows blank.
+4. Optional: copy `.env.example` to `.env` and fill it in for Gmail (see "Gmail setup"). Everything else works without it.
 
 ### 2a. Android
 
@@ -135,14 +139,6 @@ Sending email from your Gmail needs a Google Cloud project:
 
 Google shows an "unverified app" warning at sign-in: that's expected for a personal app in testing; tap *Continue*.
 
-## Android maps key
-
-1. In the same Google Cloud project, enable **Maps SDK for Android**.
-2. **Credentials → Create API key**, restrict it to Android apps with package `com.orelm.geoautomations` + the SHA-1 above.
-3. Put it in `.env` as `GOOGLE_MAPS_ANDROID_API_KEY` and rebuild.
-
-iPhone uses Apple Maps and needs no key.
-
 ---
 
 ## Good to know
@@ -156,8 +152,10 @@ iPhone uses Apple Maps and needs no key.
 ```
 index.ts                     entry: registers the background task, then the app
 app.config.ts                app name, permissions, config plugins
-src/app/                     screens (Expo Router): zones, zone editor, log, settings
-src/components/              map, rule editor, action editor, UI kit
+src/app/                     screens (Expo Router): home, place editor, activity, settings, welcome
+src/components/              map (Leaflet), rule/action editors, contact picker, UI kit
+src/i18n/                    translations (en, he, ar, ru, es)
+src/theme.ts                 colors and type styles
 src/lib/backgroundTask.ts    runs when you cross a zone border
 src/lib/engine.ts            checks conditions, runs actions, writes the log
 src/lib/actions.ts           each action type
@@ -166,4 +164,4 @@ src/lib/geofencing.ts        registers zones with the OS
 modules/device-actions/      small Android module: direct SMS + installed apps list
 ```
 
-Commands: `npm run typecheck`, `npx expo start`.
+Commands: `npm run typecheck`, `npx expo lint`, `npx expo start`. After updating Leaflet, run `node scripts/build-map-assets.js`.

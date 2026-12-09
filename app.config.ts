@@ -2,7 +2,6 @@ import type { ExpoConfig } from 'expo/config';
 
 // Values come from environment variables (see .env.example and README).
 const IOS_GOOGLE_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '';
-const ANDROID_MAPS_API_KEY = process.env.GOOGLE_MAPS_ANDROID_API_KEY ?? '';
 const BUNDLE_ID = process.env.APP_BUNDLE_ID ?? 'com.orelm.geoautomations';
 
 // Google Sign-In on iOS needs the "reversed" iOS client id as a URL scheme.
@@ -14,7 +13,7 @@ const config: ExpoConfig = {
   name: 'Geo Automations',
   slug: 'geo-automations',
   scheme: 'geoautomations',
-  version: '1.0.0',
+  version: '1.1.0',
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'light',
@@ -37,16 +36,22 @@ const config: ExpoConfig = {
       backgroundImage: './assets/android-icon-background.png',
       monochromeImage: './assets/android-icon-monochrome.png',
     },
-    // Without a key, Google Maps would crash the app, so the map is only enabled when one is set.
-    ...(ANDROID_MAPS_API_KEY ? { config: { googleMaps: { apiKey: ANDROID_MAPS_API_KEY } } } : {}),
     permissions: ['SEND_SMS'],
+    // The app only reads contacts.
+    blockedPermissions: ['android.permission.WRITE_CONTACTS'],
     predictiveBackGestureEnabled: false,
   },
   plugins: [
     'expo-router',
     'expo-sqlite',
     'expo-secure-store',
-    'expo-maps',
+    'expo-localization',
+    [
+      'expo-contacts',
+      {
+        contactsPermission: 'Geo Automations uses your contacts so you can choose who gets your messages.',
+      },
+    ],
     [
       'expo-location',
       {
@@ -68,7 +73,7 @@ const config: ExpoConfig = {
   ],
   owner: 'orelm123',
   extra: {
-    androidMapsEnabled: Boolean(ANDROID_MAPS_API_KEY),
+    supportsRTL: true,
     eas: { projectId: process.env.EAS_PROJECT_ID ?? '422caf1b-d7ac-4499-8484-5e95f8d48db0' },
   },
 };

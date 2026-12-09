@@ -3,6 +3,7 @@ import {
   isSuccessResponse,
   isNoSavedCredentialFoundResponse,
 } from '@react-native-google-signin/google-signin';
+import { t } from '../i18n';
 
 // Sends email through the Gmail API as the signed-in user. After the one-time
 // sign-in, the Google SDK keeps the session on the phone and refreshes the
@@ -33,7 +34,7 @@ export async function connectGmail(): Promise<string | null> {
   if (!isSuccessResponse(res)) return null;
   if (!res.data.scopes?.includes(GMAIL_SEND_SCOPE)) {
     const added = await GoogleSignin.addScopes({ scopes: [GMAIL_SEND_SCOPE] });
-    if (!added || !isSuccessResponse(added)) throw new Error('Gmail permission was not granted');
+    if (!added || !isSuccessResponse(added)) throw new Error(t('gmailNotConnected'));
   }
   return res.data.user.email;
 }
@@ -59,10 +60,10 @@ export async function getConnectedGmail(): Promise<string | null> {
 
 async function getAccessToken(): Promise<string> {
   const email = await getConnectedGmail();
-  if (!email) throw new Error('Gmail is not connected. Open Settings and connect your Google account.');
+  if (!email) throw new Error(t('errGmailNotConnected'));
   // signInSilently refreshes the token if needed; getTokens returns a valid one.
   const res = await GoogleSignin.signInSilently();
-  if (isNoSavedCredentialFoundResponse(res)) throw new Error('Google session expired. Reconnect Gmail in Settings.');
+  if (isNoSavedCredentialFoundResponse(res)) throw new Error(t('errGmailExpired'));
   const { accessToken } = await GoogleSignin.getTokens();
   return accessToken;
 }

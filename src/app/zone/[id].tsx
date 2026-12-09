@@ -1,24 +1,31 @@
-import { useEffect, useState } from 'react';
-import { Alert, ScrollView, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as Location from 'expo-location';
-import { ZoneMap } from '../../components/ZoneMap';
+import Slider from '@react-native-community/slider';
+import { PlaceMap } from '../../components/map/PlaceMap';
 import { RuleEditor } from '../../components/RuleEditor';
-import { ActionEditor, blankAction } from '../../components/ActionEditor';
-import { Button, Card, Chip, colors, Field, styles } from '../../components/ui';
+import { ActionEditor, blankAction, validateAction } from '../../components/ActionEditor';
+import { Button, Chip, Field, Icon, IconButton, s, SectionLabel } from '../../components/ui';
 import { deleteZone, emptyRule, getZone, newId, saveZone } from '../../lib/storage';
 import { MIN_RADIUS, syncGeofences } from '../../lib/geofencing';
 import { handleZoneEvent } from '../../lib/engine';
-import { isValidTime } from '../../lib/conditions';
-import type { Action, TriggerKind, Zone } from '../../lib/types';
+import { isValidWindow } from '../../lib/conditions';
+import { addressFor, PlaceResult, searchPlaces } from '../../lib/address';
+import { actionTypeName } from '../../lib/actions';
+import { TEMPLATES } from '../../lib/templates';
+import { Action, TriggerKind, Zone, ZONE_KINDS } from '../../lib/types';
+import { colors, KIND_STYLE, radius, type } from '../../theme';
+import { t, TranslationKey } from '../../i18n';
 
-const RADII = [100, 150, 250, 500, 1000];
+const MAX_RADIUS = 2000;
 
 function newZone(): Zone {
   return {
     id: newId(),
     name: '',
-    latitude: 32.0853, // Tel Aviv until we get your location
+    kind: 'home',
+    latitude: 32.0853, // until the phone's location arrives
     longitude: 34.7818,
     radius: 150,
     enabled: true,
@@ -27,66 +34,133 @@ function newZone(): Zone {
   };
 }
 
+function formatRadius(m: number) {
+  return m >= 1000 ? t('radiusKm', { km: (m / 1000).toFixed(1) }) : t('radiusMeters', { m });
+}
+
 export default function ZoneScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const isNew = id === 'new';
   const [zone, setZone] = useState<Zone>(() => (isNew ? newZone() : getZone(id) ?? newZone()));
   const [editing, setEditing] = useState<{ trigger: TriggerKind; action: Action } | null>(null);
-  const [address, setAddress] = useState('');
-  const [mapKey, setMapKey] = useState(0);
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<PlaceResult[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [focusKey, setFocusKey] = useState(0);
+  const [mapTouch, setMapTouch] = useState(false);
+  const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
+  const [findingAddress, setFindingAddress] = useState(() => !isNew && !getZone(id)?.address);
+  const [usedTemplate, setUsedTemplate] = useState<string | null>(null);
+  const addressReq = useRef(0);
 
   const set = (patch: Partial<Zone>) => setZone((z) => ({ ...z, ...patch }));
 
-  const moveTo = (coords: { latitude: number; longitude: number }, recenter = false) => {
-    set(coords);
-    if (recenter) setMapKey((k) => k + 1); // re-mount map so the camera follows
+  /** Moves the pin and looks up a readable address for it. */
+  const moveTo = async (latitude: number, longitude: number, opts: { recenter?: boolean; address?: string } = {}) => {
+    set({ latitude, longitude, ...(opts.address ? { address: opts.address } : {}) });
+    if (opts.recenter) setFocusKey((k) => k + 1);
+    const req = ++addressReq.current;
+    if (opts.address) {
+      setFindingAddress(false);
+      return;
+    }
+    setFindingAddress(true);
+    const address = await addressFor(latitude, longitude);
+    if (req !== addressReq.current) return; // a newer move happened
+    setFindingAddress(false);
+    set({ address: address ?? undefined });
   };
 
-  const useMyLocation = async () => {
+  const goToMyLocation = async (silent = false) => {
     const { granted } = await Location.requestForegroundPermissionsAsync();
-    if (!granted) return Alert.alert('Location needed', 'Allow location access to use your current position.');
-    const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-    moveTo({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }, true);
+    if (!granted) {
+      if (!silent) Alert.alert(t('zoneLocationNeeded'), t('zoneLocationNeededText'));
+      return;
+    }
+    const last = await Location.getLastKnownPositionAsync().catch(() => null);
+    if (last) {
+      setMe({ lat: last.coords.latitude, lng: last.coords.longitude });
+      if (silent) await moveTo(last.coords.latitude, last.coords.longitude, { recenter: true });
+    }
+    const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).catch(() => null);
+    if (pos) {
+      setMe({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+      await moveTo(pos.coords.latitude, pos.coords.longitude, { recenter: true });
+    }
   };
 
   useEffect(() => {
-    if (isNew) useMyLocation().catch(() => {});
+    // Places saved by the first version have no address yet: look it up once.
+    if (!isNew && !zone.address) {
+      const req = ++addressReq.current;
+      addressFor(zone.latitude, zone.longitude)
+        .then((address) => {
+          if (req !== addressReq.current) return;
+          setFindingAddress(false);
+          if (address) set({ address });
+        })
+        .catch(() => setFindingAddress(false));
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state is set only after awaiting the location permission
+    if (isNew) goToMyLocation(true).catch(() => {});
+    else
+      Location.getForegroundPermissionsAsync()
+        .then(async (p) => {
+          if (!p.granted) return;
+          const pos = await Location.getLastKnownPositionAsync();
+          if (pos) setMe({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        })
+        .catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const searchAddress = async () => {
-    if (!address.trim()) return;
+  const search = async () => {
+    const q = query.trim();
+    if (!q) return;
+    setSearching(true);
     try {
-      const results = await Location.geocodeAsync(address);
-      if (!results.length) return Alert.alert('Not found', 'Try a fuller address.');
-      moveTo({ latitude: results[0].latitude, longitude: results[0].longitude }, true);
-      if (!zone.name) set({ name: address });
-    } catch (e) {
-      Alert.alert('Search failed', String(e));
+      setResults(await searchPlaces(q));
+    } catch {
+      setResults([]);
+      Alert.alert(t('zoneSearchFailed'));
+    } finally {
+      setSearching(false);
     }
   };
 
-  const validationError = (): string | null => {
-    if (!zone.name.trim()) return 'Give the zone a name, like Home.';
-    for (const r of [zone.onEnter, zone.onExit]) {
-      if (!isValidTime(r.conditions.startTime) || !isValidTime(r.conditions.endTime)) return 'Fix the time window (use 24h time like 17:30).';
-    }
-    return null;
+  const pickResult = (r: PlaceResult) => {
+    setResults(null);
+    setQuery('');
+    moveTo(r.latitude, r.longitude, { recenter: true, address: r.address });
+  };
+
+  const applyTemplate = (key: string) => {
+    const tpl = TEMPLATES.find((x) => x.key === key);
+    if (!tpl) return;
+    setUsedTemplate(key);
+    set({ kind: tpl.kind, name: zone.name || t(tpl.name), ...tpl.build() });
   };
 
   const save = async () => {
-    const err = validationError();
-    if (err) return Alert.alert('Almost there', err);
+    if (!zone.name.trim()) return Alert.alert(t('zoneNeedName'));
+    for (const rule of [zone.onEnter, zone.onExit]) {
+      if (!isValidWindow(rule.conditions)) return Alert.alert(t('zoneBadTime'));
+      if (!rule.enabled) continue;
+      for (const a of rule.actions) {
+        const err = validateAction(a);
+        if (err) return Alert.alert(actionTypeName(a.type), err);
+      }
+    }
     saveZone({ ...zone, name: zone.name.trim() });
-    const warning = await syncGeofences().catch((e) => String(e));
-    if (warning) Alert.alert('Saved', warning);
+    const res = await syncGeofences().catch(() => 'ok' as const);
+    if (res === 'iosLimit') Alert.alert(t('zoneSavedWarning'), t('zoneIosLimit'));
     router.back();
   };
 
   const remove = () =>
-    Alert.alert('Delete zone?', `"${zone.name}" and its actions will be removed.`, [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('zoneDeleteConfirmTitle'), t('zoneDeleteConfirmText', { name: zone.name }), [
+      { text: t('cancel'), style: 'cancel' },
       {
-        text: 'Delete',
+        text: t('delete'),
         style: 'destructive',
         onPress: async () => {
           deleteZone(zone.id);
@@ -96,17 +170,23 @@ export default function ZoneScreen() {
       },
     ]);
 
-  const test = (trigger: TriggerKind) =>
-    Alert.alert('Run actions now?', 'Messages will really be sent. Conditions are ignored for this test.', [
-      { text: 'Cancel', style: 'cancel' },
+  const test = (trigger: TriggerKind) => {
+    const rule = trigger === 'enter' ? zone.onEnter : zone.onExit;
+    for (const a of rule.actions) {
+      const err = validateAction(a);
+      if (err) return Alert.alert(actionTypeName(a.type), err);
+    }
+    Alert.alert(t('ruleTestTitle'), t('ruleTestText'), [
+      { text: t('cancel'), style: 'cancel' },
       {
-        text: 'Run',
+        text: t('run'),
         onPress: async () => {
-          await handleZoneEvent({ ...zone, name: zone.name || 'Test zone' }, trigger, true);
+          await handleZoneEvent({ ...zone, name: zone.name.trim() || t(`kind_${zone.kind}` as TranslationKey) }, trigger, true);
           router.push('/log');
         },
       },
     ]);
+  };
 
   const saveAction = (a: Action) => {
     if (!editing) return;
@@ -117,48 +197,145 @@ export default function ZoneScreen() {
     setEditing(null);
   };
 
+  const k = KIND_STYLE[zone.kind];
+
   return (
-    <View style={styles.screen}>
+    <View style={s.screen}>
       <Stack.Screen
         options={{
-          title: isNew ? 'New zone' : zone.name || 'Zone',
-          headerRight: () => <Text onPress={save} style={{ color: colors.primary, fontSize: 17, fontWeight: '600' }}>Save</Text>,
+          title: isNew ? t('zoneNew') : t('zoneEdit'),
+          headerRight: () => (
+            <Pressable onPress={save} hitSlop={10}>
+              <Text style={{ color: colors.primary, fontSize: 17, fontWeight: '700' }}>{t('save')}</Text>
+            </Pressable>
+          ),
         }}
       />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Field label="Name" value={zone.name} onChangeText={(name) => set({ name })} placeholder="Home" />
+      <ScrollView scrollEnabled={!mapTouch} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+        {isNew ? (
+          <>
+            <SectionLabel style={{ marginTop: 0 }}>{t('zoneTemplates')}</SectionLabel>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -18, marginBottom: 8 }} contentContainerStyle={{ paddingHorizontal: 18, gap: 10 }}>
+              {TEMPLATES.map((tpl) => {
+                const on = usedTemplate === tpl.key;
+                const ks = KIND_STYLE[tpl.kind];
+                return (
+                  <Pressable
+                    key={tpl.key}
+                    onPress={() => applyTemplate(tpl.key)}
+                    style={[s.card, { width: 170, marginBottom: 4, borderWidth: 2, borderColor: on ? ks.color : 'transparent' }]}
+                  >
+                    <Icon name={tpl.icon} size={22} color={ks.color} />
+                    <Text style={[type.body, { fontWeight: '700', marginTop: 8 }]}>{t(tpl.title)}</Text>
+                    <Text style={[type.small, { marginTop: 3 }]} numberOfLines={3}>{t(tpl.desc)}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </>
+        ) : null}
 
-        <View style={[styles.row, { gap: 8, alignItems: 'flex-end' }]}>
-          <View style={{ flex: 1 }}>
-            <Field label="Find an address" value={address} onChangeText={setAddress} placeholder="Street, city" onSubmitEditing={searchAddress} returnKeyType="search" />
-          </View>
-          <View style={{ marginBottom: 12 }}>
-            <Button small title="Find" onPress={searchAddress} />
-          </View>
+        <Field label={t('zoneName')} value={zone.name} onChangeText={(name) => set({ name })} placeholder={t('zoneNamePlaceholder')} />
+
+        <Text style={{ fontSize: 14, fontWeight: '700', color: colors.ink, marginBottom: 8 }}>{t('zoneKind')}</Text>
+        <View style={[s.wrap, { marginBottom: 12 }]}>
+          {ZONE_KINDS.map((kind) => (
+            <Chip
+              key={kind}
+              icon={KIND_STYLE[kind].icon}
+              label={t(`kind_${kind}` as TranslationKey)}
+              selected={zone.kind === kind}
+              color={KIND_STYLE[kind].color}
+              onPress={() => set({ kind })}
+            />
+          ))}
         </View>
 
-        <ZoneMap key={mapKey} latitude={zone.latitude} longitude={zone.longitude} radius={zone.radius} onPick={(c) => moveTo(c)} />
-        <View style={[styles.row, { justifyContent: 'space-between', marginTop: 6, marginBottom: 12 }]}>
-          <Text style={styles.hint}>Tap the map to move the pin.</Text>
-          <Button small variant="ghost" title="📍 Use my location" onPress={useMyLocation} />
+        {/* Search */}
+        <View style={[s.row, { backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, paddingStart: 12, marginBottom: 10 }]}>
+          <Icon name="search" size={18} color={colors.muted} />
+          <TextInput
+            value={query}
+            onChangeText={(q) => {
+              setQuery(q);
+              if (!q) setResults(null);
+            }}
+            placeholder={t('zoneSearchPlaceholder')}
+            placeholderTextColor={colors.muted}
+            returnKeyType="search"
+            onSubmitEditing={search}
+            style={{ flex: 1, paddingVertical: 12, paddingHorizontal: 10, fontSize: 16, color: colors.ink }}
+          />
+          {searching ? (
+            <ActivityIndicator color={colors.primary} style={{ marginEnd: 12 }} />
+          ) : query ? (
+            <Pressable onPress={search} hitSlop={8} style={{ paddingHorizontal: 12, paddingVertical: 8 }}>
+              <Text style={{ color: colors.primary, fontWeight: '700' }}>{t('search')}</Text>
+            </Pressable>
+          ) : null}
         </View>
+        {results ? (
+          <View style={[s.card, { paddingVertical: 4, marginTop: -2 }]}>
+            {results.length === 0 ? (
+              <Text style={[type.small, { paddingVertical: 12 }]}>{t('zoneSearchNoResults')}</Text>
+            ) : (
+              results.map((r, i) => (
+                <Pressable key={`${r.latitude},${r.longitude}`} onPress={() => pickResult(r)} style={[s.row, { paddingVertical: 12, borderBottomWidth: i < results.length - 1 ? 1 : 0, borderColor: colors.line }]}>
+                  <Icon name="location-outline" size={18} color={colors.inkSoft} />
+                  <Text style={[type.body, { marginStart: 10, flex: 1 }]} numberOfLines={2}>{r.address}</Text>
+                </Pressable>
+              ))
+            )}
+          </View>
+        ) : null}
 
-        <Card>
-          <Text style={styles.label}>Radius: {zone.radius} m</Text>
-          <View style={styles.wrap}>
-            {RADII.map((r) => (
-              <Chip key={r} label={r >= 1000 ? `${r / 1000} km` : `${r} m`} selected={zone.radius === r} onPress={() => set({ radius: r })} />
-            ))}
+        {/* Map */}
+        <View>
+          <PlaceMap
+            height={300}
+            pin={{ lat: zone.latitude, lng: zone.longitude, radius: zone.radius, color: k.color }}
+            focusKey={focusKey}
+            me={me}
+            onPick={(lat, lng) => moveTo(lat, lng)}
+            onTouching={setMapTouch}
+          />
+          <View style={{ position: 'absolute', top: 12, end: 12 }}>
+            <IconButton icon="locate" onPress={() => goToMyLocation()} color={colors.primary} label={t('zoneUseMyLocation')} />
           </View>
-          <View style={[styles.row, { gap: 8, marginTop: 4 }]}>
-            <Button small variant="secondary" title="− 25 m" onPress={() => set({ radius: Math.max(MIN_RADIUS, zone.radius - 25) })} />
-            <Button small variant="secondary" title="+ 25 m" onPress={() => set({ radius: Math.min(5000, zone.radius + 25) })} />
+        </View>
+        <View style={[s.row, { marginTop: 10, marginBottom: 4, paddingHorizontal: 4 }]}>
+          <Icon name="location" size={16} color={k.color} />
+          <Text style={[type.body, { marginStart: 6, flex: 1, fontWeight: '600' }]} numberOfLines={2}>
+            {findingAddress ? t('zoneFindingAddress') : zone.address || t('zoneAddressUnknown')}
+          </Text>
+        </View>
+        <Text style={[type.small, { paddingHorizontal: 4, marginBottom: 14 }]}>{t('zoneMapHint')}</Text>
+
+        {/* Size */}
+        <View style={s.card}>
+          <View style={[s.row, { justifyContent: 'space-between' }]}>
+            <Text style={[type.body, { fontWeight: '700' }]}>{t('zoneRadius')}</Text>
+            <Text style={[type.title, { color: k.color, fontVariant: ['tabular-nums'] }]}>{formatRadius(zone.radius)}</Text>
           </View>
-          <Text style={styles.hint}>150 m or more works best. Phones can't detect smaller zones reliably.</Text>
-        </Card>
+          <Slider
+            style={{ marginTop: 6, height: 40 }}
+            minimumValue={MIN_RADIUS}
+            maximumValue={MAX_RADIUS}
+            step={25}
+            value={Math.min(MAX_RADIUS, Math.max(MIN_RADIUS, zone.radius))}
+            onValueChange={(v) => set({ radius: Math.round(v) })}
+            minimumTrackTintColor={k.color}
+            maximumTrackTintColor={colors.line}
+            thumbTintColor={k.color}
+          />
+          <Text style={type.small}>{t('zoneRadiusHint')}</Text>
+        </View>
 
         <RuleEditor
-          title="🚪 When I arrive"
+          title={t('zoneWhenArrive')}
+          icon="log-in-outline"
+          tint={colors.arrive}
+          tintSoft={colors.arriveSoft}
           rule={zone.onEnter}
           onChange={(onEnter) => set({ onEnter })}
           onAddAction={() => setEditing({ trigger: 'enter', action: blankAction('reminder') })}
@@ -166,7 +343,10 @@ export default function ZoneScreen() {
           onTest={() => test('enter')}
         />
         <RuleEditor
-          title="👋 When I leave"
+          title={t('zoneWhenLeave')}
+          icon="log-out-outline"
+          tint={colors.leave}
+          tintSoft={colors.leaveSoft}
           rule={zone.onExit}
           onChange={(onExit) => set({ onExit })}
           onAddAction={() => setEditing({ trigger: 'exit', action: blankAction('reminder') })}
@@ -174,9 +354,9 @@ export default function ZoneScreen() {
           onTest={() => test('exit')}
         />
 
-        <View style={{ gap: 8, marginTop: 8 }}>
-          <Button title="Save zone" onPress={save} />
-          {!isNew && <Button title="Delete zone" variant="danger" onPress={remove} />}
+        <View style={{ gap: 10, marginTop: 8 }}>
+          <Button title={t('zoneSave')} icon="checkmark" onPress={save} />
+          {!isNew && <Button title={t('zoneDelete')} icon="trash-outline" variant="danger" onPress={remove} />}
         </View>
       </ScrollView>
 

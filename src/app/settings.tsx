@@ -1,69 +1,38 @@
 import { useCallback, useState } from 'react';
-import { Alert, Linking, PermissionsAndroid, Platform, ScrollView, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import * as Notifications from 'expo-notifications';
-import * as IntentLauncher from 'expo-intent-launcher';
-import { canSendSmsDirectly, isAvailable as nativeHelpersAvailable } from '../../modules/device-actions/src';
-import { getLocationPermissions, requestLocationPermissions, syncGeofences } from '../lib/geofencing';
 import { connectGmail, disconnectGmail, getConnectedGmail, isGmailConfigured } from '../lib/gmail';
-import { setupNotificationChannel } from '../lib/notifications';
-import { Button, Card, colors, SectionTitle, styles } from '../components/ui';
-
-function Status({ ok, okText, badText }: { ok: boolean; okText: string; badText: string }) {
-  return <Text style={{ color: ok ? colors.success : colors.warning, fontWeight: '600', marginBottom: 8 }}>{ok ? `✓ ${okText}` : `⚠️ ${badText}`}</Text>;
-}
+import { getSettings, updateSettings } from '../lib/storage';
+import { useStored } from '../lib/useStore';
+import { syncGeofences } from '../lib/geofencing';
+import { PermissionsPanel } from '../components/PermissionsPanel';
+import { Button, Icon, s, SectionLabel, ToggleRow } from '../components/ui';
+import { colors, type } from '../theme';
+import { getLanguage, Language, LANGUAGES, setLanguage, t, TranslationKey } from '../i18n';
 
 export default function SettingsScreen() {
-  const [loc, setLoc] = useState({ foreground: false, background: false });
-  const [notif, setNotif] = useState(false);
-  const [sms, setSms] = useState(false);
+  const settings = useStored(getSettings);
   const [gmail, setGmail] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
-  const refresh = useCallback(async () => {
-    setLoc(await getLocationPermissions());
-    setNotif((await Notifications.getPermissionsAsync()).granted);
-    setSms(canSendSmsDirectly());
-    if (isGmailConfigured()) setGmail(await getConnectedGmail().catch(() => null));
-  }, []);
+  const lang = getLanguage();
 
   useFocusEffect(
     useCallback(() => {
-      refresh();
-    }, [refresh]),
+      if (isGmailConfigured()) getConnectedGmail().then(setGmail).catch(() => setGmail(null));
+    }, []),
   );
 
-  const askLocation = async () => {
-    if (Platform.OS === 'android') {
-      Alert.alert(
-        'Allow location all the time',
-        'On the next screen choose "Allow all the time". This lets your zones work when the app is closed.',
-        [{ text: 'Continue', onPress: async () => { await requestLocationPermissions(); await syncGeofences().catch(() => {}); refresh(); } }],
-      );
-    } else {
-      const r = await requestLocationPermissions();
-      if (!r.background) {
-        Alert.alert('Choose "Always"', 'In Settings, open Location and choose "Always", with Precise Location on.', [
-          { text: 'Open Settings', onPress: () => Linking.openSettings() },
-          { text: 'Later', style: 'cancel' },
-        ]);
-      }
-      await syncGeofences().catch(() => {});
-      refresh();
-    }
+  const chooseLanguage = (code: Language) => {
+    if (code === lang) return;
+    Alert.alert(LANGUAGES.find((l) => l.code === code)?.name ?? '', t('settingsLanguageRestart'), [
+      { text: t('cancel'), style: 'cancel' },
+      { text: t('continue'), onPress: () => setLanguage(code) },
+    ]);
   };
 
-  const askNotifications = async () => {
-    await setupNotificationChannel();
-    const r = await Notifications.requestPermissionsAsync();
-    if (!r.granted) Linking.openSettings();
-    refresh();
-  };
-
-  const askSms = async () => {
-    const r = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.SEND_SMS);
-    if (r === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) Linking.openSettings();
-    refresh();
+  const togglePause = (paused: boolean) => {
+    updateSettings({ paused });
+    syncGeofences().catch(() => {});
   };
 
   const toggleGmail = async () => {
@@ -76,79 +45,79 @@ export default function SettingsScreen() {
         setGmail(await connectGmail());
       }
     } catch (e) {
-      Alert.alert('Google sign-in failed', e instanceof Error ? e.message : String(e));
+      Alert.alert(t('gmailFailed'), e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
   };
 
-  return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <SectionTitle>Permissions</SectionTitle>
-      <Card>
-        <Text style={styles.title}>📍 Location</Text>
-        <Status ok={loc.background} okText='Always allowed' badText={loc.foreground ? 'Only while using the app' : 'Not allowed'} />
-        {!loc.background && <Button small title="Allow location" onPress={askLocation} />}
-      </Card>
-      <Card>
-        <Text style={styles.title}>🔔 Notifications</Text>
-        <Status ok={notif} okText="Allowed" badText="Not allowed (reminders and one-tap actions need this)" />
-        {!notif && <Button small title="Allow notifications" onPress={askNotifications} />}
-      </Card>
-      {Platform.OS === 'android' && (
-        <Card>
-          <Text style={styles.title}>💬 Send SMS automatically</Text>
-          {nativeHelpersAvailable ? (
-            <>
-              <Status ok={sms} okText="Allowed" badText="Not allowed (SMS will need a tap)" />
-              {!sms && <Button small title="Allow SMS" onPress={askSms} />}
-            </>
-          ) : (
-            <Text style={styles.muted}>Needs the installed app build (not Expo Go).</Text>
-          )}
-        </Card>
-      )}
-      {Platform.OS === 'android' && (
-        <Card>
-          <Text style={styles.title}>🔋 Battery</Text>
-          <Text style={[styles.muted, { marginBottom: 8 }]}>
-            Some phones (Samsung, Xiaomi and others) stop background apps to save battery. Set Geo Automations to "Unrestricted" so zones keep working.
-          </Text>
-          <Button
-            small
-            variant="secondary"
-            title="Open battery settings"
-            onPress={() => IntentLauncher.startActivityAsync(IntentLauncher.ActivityAction.IGNORE_BATTERY_OPTIMIZATION_SETTINGS).catch(() => Linking.openSettings())}
-          />
-        </Card>
-      )}
+  const how: { icon: string; key: TranslationKey }[] = [
+    { icon: 'mail', key: 'howEmail' },
+    { icon: 'chatbubble-ellipses', key: Platform.OS === 'android' ? 'howSmsAndroid' : 'howSmsIos' },
+    { icon: 'logo-whatsapp', key: 'howWhatsapp' },
+    { icon: 'alarm', key: 'howReminder' },
+    { icon: 'apps', key: 'howOpenApp' },
+  ];
 
-      <SectionTitle>Accounts</SectionTitle>
-      <Card>
-        <Text style={styles.title}>📧 Gmail</Text>
+  return (
+    <ScrollView style={s.screen} contentContainerStyle={s.content}>
+      <SectionLabel style={{ marginTop: 0 }}>{t('settingsLanguage')}</SectionLabel>
+      <View style={[s.card, { paddingVertical: 4 }]}>
+        {LANGUAGES.map((l, i) => (
+          <Pressable
+            key={l.code}
+            onPress={() => chooseLanguage(l.code)}
+            style={[s.row, { paddingVertical: 14, borderBottomWidth: i < LANGUAGES.length - 1 ? 1 : 0, borderColor: colors.line }]}
+          >
+            <Text style={[type.body, { flex: 1, fontWeight: l.code === lang ? '700' : '400' }]}>{l.name}</Text>
+            {l.code === lang ? <Icon name="checkmark-circle" size={22} color={colors.primary} /> : null}
+          </Pressable>
+        ))}
+      </View>
+
+      <SectionLabel>{t('settingsAutomations')}</SectionLabel>
+      <View style={s.card}>
+        <ToggleRow icon="pause-circle-outline" label={t('settingsPauseAll')} sub={t('settingsPauseAllSub')} value={settings.paused} onChange={togglePause} />
+      </View>
+
+      <SectionLabel>{t('settingsPermissions')}</SectionLabel>
+      <PermissionsPanel />
+
+      <SectionLabel>{t('settingsAccounts')}</SectionLabel>
+      <View style={s.card}>
+        <View style={[s.row, { marginBottom: 8 }]}>
+          <Icon name="mail" size={20} color={colors.inkSoft} />
+          <Text style={[type.body, { fontWeight: '700', marginStart: 10 }]}>{t('gmailTitle')}</Text>
+        </View>
         {isGmailConfigured() ? (
           <>
-            <Status ok={!!gmail} okText={`Connected as ${gmail}`} badText="Not connected (email actions will fail)" />
-            <Button small variant={gmail ? 'danger' : 'primary'} title={gmail ? 'Disconnect' : 'Connect Google account'} onPress={toggleGmail} disabled={busy} />
-            <Text style={styles.hint}>Emails are sent from your own Gmail. The app can only send, it can't read your mail.</Text>
+            <Text style={[type.small, { marginBottom: 12, color: gmail ? colors.arrive : colors.warning }]}>
+              {gmail ? t('gmailConnected', { email: gmail }) : t('gmailNotConnected')}
+            </Text>
+            <Button small variant={gmail ? 'danger' : 'primary'} icon={gmail ? 'log-out-outline' : 'logo-google'} title={gmail ? t('gmailDisconnect') : t('gmailConnect')} onPress={toggleGmail} loading={busy} />
+            <Text style={[type.small, { marginTop: 10 }]}>{t('gmailHint')}</Text>
           </>
         ) : (
-          <Text style={styles.muted}>Gmail isn't set up in this build yet. See "Gmail setup" in the README.</Text>
+          <Text style={type.small}>{t('gmailNotSetUp')}</Text>
         )}
-      </Card>
+      </View>
 
-      <SectionTitle>How it works</SectionTitle>
-      <Card>
-        <Text style={{ color: colors.text, lineHeight: 21 }}>
-          {'• Email: sent automatically.\n'}
-          {Platform.OS === 'android' ? '• SMS: sent automatically.\n' : '• SMS: a notification appears; tap, then Send (Apple rule).\n'}
-          {'• WhatsApp: a notification appears; tap it and press Send (WhatsApp rule).\n'}
-          {'• Reminder: automatic notification.\n'}
-          {'• Open app: tap the notification (phone rule).\n\n'}
-          {'Zones of 150 m or more work best. Triggers can take a minute or two, especially when walking.'}
-        </Text>
-      </Card>
-      <View style={{ height: 24 }} />
+      <SectionLabel>{t('settingsHowItWorks')}</SectionLabel>
+      <View style={s.card}>
+        {how.map((h) => (
+          <View key={h.key} style={[s.row, { paddingVertical: 7 }]}>
+            <Icon name={h.icon} size={18} color={colors.inkSoft} />
+            <Text style={[type.body, { marginStart: 12, flex: 1 }]}>{t(h.key)}</Text>
+          </View>
+        ))}
+        <Text style={[type.small, { marginTop: 8 }]}>{t('howTiming')}</Text>
+      </View>
+
+      <SectionLabel>{t('settingsAbout')}</SectionLabel>
+      <View style={s.card}>
+        <Text style={type.body}>{t('settingsAboutText')}</Text>
+        <Text style={[type.small, { marginTop: 8 }]}>{t('appName')} 1.1 · Map data © OpenStreetMap, © CARTO</Text>
+      </View>
     </ScrollView>
   );
 }

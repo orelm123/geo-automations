@@ -1,7 +1,7 @@
 import * as Location from 'expo-location';
 import { Platform } from 'react-native';
 import Storage from 'expo-sqlite/kv-store';
-import { getZones } from './storage';
+import { getSettings, getZones } from './storage';
 import type { Zone } from './types';
 
 export const GEOFENCE_TASK = 'geo-automations-geofence';
@@ -60,18 +60,19 @@ export async function requestLocationPermissions(): Promise<PermissionState> {
   return { foreground: true, background: bg.granted };
 }
 
+export type SyncResult = 'ok' | 'iosLimit' | 'noPermission';
+
 /**
- * Registers the enabled zones with the OS. Call after any zone change and at app start.
- * Returns a warning string if something limits the setup.
+ * Registers the enabled places with the phone. Call after any change and at app start.
  */
-export async function syncGeofences(): Promise<string | null> {
-  const zones = getZones().filter(isActive);
+export async function syncGeofences(): Promise<SyncResult> {
+  const zones = getSettings().paused ? [] : getZones().filter(isActive);
   const perms = await getLocationPermissions();
   const running = await Location.hasStartedGeofencingAsync(GEOFENCE_TASK).catch(() => false);
 
   if (zones.length === 0 || !perms.background) {
     if (running) await Location.stopGeofencingAsync(GEOFENCE_TASK);
-    return perms.background || zones.length === 0 ? null : 'Allow location "Always" so zones work in the background.';
+    return zones.length > 0 && !perms.background ? 'noPermission' : 'ok';
   }
 
   // Record whether we're already inside each new zone, so registering a zone
@@ -89,11 +90,11 @@ export async function syncGeofences(): Promise<string | null> {
     }
   }
 
-  let warning: string | null = null;
+  let result: SyncResult = 'ok';
   let list = zones;
   if (Platform.OS === 'ios' && zones.length > IOS_MAX_REGIONS) {
     list = zones.slice(0, IOS_MAX_REGIONS);
-    warning = `iPhone can watch at most ${IOS_MAX_REGIONS} zones at once. Only the first ${IOS_MAX_REGIONS} are active.`;
+    result = 'iosLimit';
   }
 
   await Location.startGeofencingAsync(
@@ -107,5 +108,5 @@ export async function syncGeofences(): Promise<string | null> {
       notifyOnExit: true,
     })),
   );
-  return warning;
+  return result;
 }

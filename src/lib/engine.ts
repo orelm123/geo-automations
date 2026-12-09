@@ -1,17 +1,19 @@
 import { runAction } from './actions';
 import { checkConditions, localDateString } from './conditions';
-import { addLog, getZone, newId, setLastRunDate, updateLogResult } from './storage';
-import type { ActionResult, LogEntry, TriggerKind, Zone } from './types';
+import { addLog, appendLogResults, getSettings, getZone, newId, setLastRunDate } from './storage';
+import type { LogEntry, TriggerKind, Zone } from './types';
+import { t } from '../i18n';
 
 /**
- * Runs the rule of a zone for an arrive/leave event and writes the activity log.
- * `force` skips conditions (used by the "Test now" button).
+ * Runs the rule of a place for an arrive/leave event and writes the activity log.
+ * `test` skips days/hours/pause (used by the "Test now" button) and lets the
+ * first one-tap action open right away, since the app is in front.
  */
-export async function handleZoneEvent(zoneOrId: Zone | string, trigger: TriggerKind, force = false) {
+export async function handleZoneEvent(zoneOrId: Zone | string, trigger: TriggerKind, test = false) {
   const zone = typeof zoneOrId === 'string' ? getZone(zoneOrId) : zoneOrId;
   if (!zone) return;
   const rule = trigger === 'enter' ? zone.onEnter : zone.onExit;
-  if (!force && (!zone.enabled || !rule.enabled || rule.actions.length === 0)) return;
+  if (!test && (!zone.enabled || !rule.enabled || rule.actions.length === 0)) return;
 
   const entry: LogEntry = {
     id: newId(),
@@ -19,27 +21,30 @@ export async function handleZoneEvent(zoneOrId: Zone | string, trigger: TriggerK
     zoneId: zone.id,
     zoneName: zone.name,
     trigger,
-    results: rule.actions.map<ActionResult>((a) => ({ type: a.type, label: '', status: 'skipped' })),
+    results: [],
   };
 
-  const reason = force ? null : checkConditions(rule.conditions, zone.id, trigger);
-  if (reason) {
-    addLog({ ...entry, skippedReason: reason, results: [] });
-    return;
+  if (!test) {
+    const reason = getSettings().paused ? t('skipPaused') : checkConditions(rule.conditions, zone.id, trigger);
+    if (reason) {
+      addLog({ ...entry, skippedReason: reason });
+      return;
+    }
+    setLastRunDate(zone.id, trigger, localDateString());
   }
 
-  if (!force) setLastRunDate(zone.id, trigger, localDateString());
   addLog(entry);
-
-  const interactive = force ? { used: false } : undefined;
-  for (let i = 0; i < rule.actions.length; i++) {
-    const result = await runAction(rule.actions[i], {
+  const interactive = test ? { used: false } : undefined;
+  let count = 0;
+  for (const action of rule.actions) {
+    const results = await runAction(action, {
       zone: zone.name,
       trigger,
       logId: entry.id,
-      resultIndex: i,
+      baseIndex: count,
       interactive,
     });
-    updateLogResult(entry.id, i, result);
+    appendLogResults(entry.id, results);
+    count += results.length;
   }
 }

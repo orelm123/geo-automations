@@ -1,8 +1,13 @@
+import type { TapAction } from './notifications';
+
 export type TriggerKind = 'enter' | 'exit';
 
-export type EmailAction = { id: string; type: 'email'; to: string; subject: string; body: string };
-export type SmsAction = { id: string; type: 'sms'; to: string; body: string };
-export type WhatsAppAction = { id: string; type: 'whatsapp'; phone: string; body: string };
+/** A person to send to: name from contacts (or typed), value = phone or email. */
+export type Recipient = { name: string; value: string };
+
+export type EmailAction = { id: string; type: 'email'; to: Recipient[]; subject: string; body: string };
+export type SmsAction = { id: string; type: 'sms'; to: Recipient[]; body: string };
+export type WhatsAppAction = { id: string; type: 'whatsapp'; to: Recipient[]; body: string };
 export type ReminderAction = { id: string; type: 'reminder'; text: string };
 export type OpenAppAction = {
   id: string;
@@ -10,12 +15,13 @@ export type OpenAppAction = {
   appName: string;
   /** Android: package name, e.g. com.spotify.music */
   androidPackage?: string;
-  /** iOS (and fallback): URL to open, e.g. spotify:// */
+  /** iPhone (and fallback): link that opens the app, e.g. spotify:// */
   url?: string;
 };
 
 export type Action = EmailAction | SmsAction | WhatsAppAction | ReminderAction | OpenAppAction;
 export type ActionType = Action['type'];
+export const ACTION_TYPES: ActionType[] = ['email', 'sms', 'whatsapp', 'reminder', 'openApp'];
 
 export type Conditions = {
   /** 0 = Sunday ... 6 = Saturday. Empty means every day. */
@@ -32,9 +38,15 @@ export type Rule = {
   conditions: Conditions;
 };
 
+export type ZoneKind = 'home' | 'work' | 'gym' | 'school' | 'shop' | 'family' | 'other';
+export const ZONE_KINDS: ZoneKind[] = ['home', 'work', 'gym', 'school', 'shop', 'family', 'other'];
+
 export type Zone = {
   id: string;
   name: string;
+  kind: ZoneKind;
+  /** Street address shown to the user (coordinates stay internal). */
+  address?: string;
   latitude: number;
   longitude: number;
   /** meters */
@@ -52,7 +64,7 @@ export type ActionResult = {
   status: ActionStatus;
   detail?: string;
   /** For "waiting_tap": what tapping does (lets the log finish it too). */
-  tap?: import('./notifications').TapAction;
+  tap?: TapAction;
 };
 
 export type LogEntry = {
@@ -66,18 +78,10 @@ export type LogEntry = {
   results: ActionResult[];
 };
 
-export const ACTION_LABELS: Record<ActionType, string> = {
-  email: 'Email (Gmail)',
-  sms: 'SMS',
-  whatsapp: 'WhatsApp',
-  reminder: 'Reminder',
-  openApp: 'Open app',
-};
-
 export const ACTION_ICONS: Record<ActionType, string> = {
-  email: '📧',
-  sms: '💬',
-  whatsapp: '🟢',
-  reminder: '⏰',
-  openApp: '📱',
+  email: 'mail',
+  sms: 'chatbubble-ellipses',
+  whatsapp: 'logo-whatsapp',
+  reminder: 'alarm',
+  openApp: 'apps',
 };

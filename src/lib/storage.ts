@@ -1,5 +1,5 @@
 import Storage from 'expo-sqlite/kv-store';
-import type { LogEntry, Rule, Zone } from './types';
+import type { Action, LogEntry, Recipient, Rule, Zone } from './types';
 
 // Everything is stored on the phone in a small SQLite key-value store.
 // It is readable both from the UI and from the background geofence task.
@@ -31,8 +31,47 @@ export function emptyRule(): Rule {
   return { enabled: true, actions: [], conditions: { days: [], oncePerDay: false } };
 }
 
+// --- Migration from the first version (single phone/email strings, no kind) ---
+
+function toRecipients(value: unknown): Recipient[] {
+  if (Array.isArray(value)) return value as Recipient[];
+  if (typeof value === 'string' && value.trim()) {
+    return value
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean)
+      .map((v) => ({ name: '', value: v }));
+  }
+  return [];
+}
+
+function migrateAction(a: Action): Action {
+  // Older saved data may have `to` as a string, or `phone` for WhatsApp.
+  const raw = a as unknown as { to?: unknown; phone?: unknown };
+  switch (a.type) {
+    case 'email':
+    case 'sms':
+      return { ...a, to: toRecipients(raw.to) };
+    case 'whatsapp': {
+      const { phone, ...rest } = a as typeof a & { phone?: unknown };
+      return { ...rest, to: toRecipients(raw.to ?? phone) };
+    }
+    default:
+      return a;
+  }
+}
+
+function migrateZone(z: Zone): Zone {
+  return {
+    ...z,
+    kind: z.kind ?? 'other',
+    onEnter: { ...z.onEnter, actions: z.onEnter.actions.map(migrateAction) },
+    onExit: { ...z.onExit, actions: z.onExit.actions.map(migrateAction) },
+  };
+}
+
 export function getZones(): Zone[] {
-  return readJson<Zone[]>(ZONES_KEY, []);
+  return readJson<Zone[]>(ZONES_KEY, []).map(migrateZone);
 }
 
 export function getZone(id: string): Zone | undefined {
@@ -80,6 +119,15 @@ export function updateLogResult(logId: string, index: number, patch: Partial<Log
   notify();
 }
 
+export function appendLogResults(logId: string, results: LogEntry['results']) {
+  const list = getLog();
+  const entry = list.find((e) => e.id === logId);
+  if (!entry) return;
+  entry.results = [...entry.results, ...results];
+  writeJson(LOG_KEY, list);
+  notify();
+}
+
 export function clearLog() {
   writeJson(LOG_KEY, []);
   notify();
@@ -94,6 +142,20 @@ export function setLastRunDate(zoneId: string, trigger: string, date: string) {
   const all = readJson<Record<string, string>>(LAST_RUN_KEY, {});
   all[`${zoneId}:${trigger}`] = date;
   writeJson(LAST_RUN_KEY, all);
+}
+
+// --- App settings ---
+
+export type AppSettings = { paused: boolean; onboarded: boolean };
+const SETTINGS_KEY = 'settings.v1';
+
+export function getSettings(): AppSettings {
+  return { paused: false, onboarded: false, ...readJson<Partial<AppSettings>>(SETTINGS_KEY, {}) };
+}
+
+export function updateSettings(patch: Partial<AppSettings>) {
+  writeJson(SETTINGS_KEY, { ...getSettings(), ...patch });
+  notify();
 }
 
 // Tiny change-subscription so screens refresh when data changes.
