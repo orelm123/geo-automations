@@ -49,8 +49,10 @@ export type Zone = {
   address?: string;
   latitude: number;
   longitude: number;
-  /** meters */
+  /** meters. For a drawn place: the circle around the drawing that the phone watches. */
   radius: number;
+  /** Outline drawn by hand on the map. When set, the place is this shape, not a circle. */
+  shape?: { lat: number; lng: number }[];
   enabled: boolean;
   onEnter: Rule;
   onExit: Rule;

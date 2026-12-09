@@ -29,6 +29,7 @@ All data (zones, rules, log) stays on the phone.
 ## Features
 
 - **Places on a map:** tap the map or drag the pin, search an address, or use your location. Size from 100 m to 2 km. All your places are shown together on the home screen. The map is free OpenStreetMap / CARTO, so no Google Maps key is needed.
+- **Draw a place with your finger:** switch a place from Circle to Draw it and outline any shape on the map (a building, a park, a street). The phone watches a circle around the drawing, and while you're inside that circle the app checks GPS more often to catch the exact border.
 - **Addresses, not coordinates:** each place shows its street address.
 - **Arrive and leave triggers**, working in the background even when the app is closed.
 - **Actions:** Gmail email, SMS, WhatsApp, reminder, open app (Android lists your installed apps).

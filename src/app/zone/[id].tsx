@@ -8,7 +8,8 @@ import { RuleEditor } from '../../components/RuleEditor';
 import { ActionEditor, blankAction, validateAction } from '../../components/ActionEditor';
 import { Button, Chip, Field, Icon, IconButton, s, SectionLabel } from '../../components/ui';
 import { deleteZone, emptyRule, getZone, newId, saveZone } from '../../lib/storage';
-import { MIN_RADIUS, syncGeofences } from '../../lib/geofencing';
+import { MIN_RADIUS, resetZoneState, syncGeofences } from '../../lib/geofencing';
+import { boundingCircle, shapeSpan } from '../../lib/shape';
 import { handleZoneEvent } from '../../lib/engine';
 import { isValidWindow } from '../../lib/conditions';
 import { addressFor, PlaceResult, searchPlaces } from '../../lib/address';
@@ -52,15 +53,15 @@ export default function ZoneScreen() {
   const [findingAddress, setFindingAddress] = useState(() => !isNew && !getZone(id)?.address);
   const [usedTemplate, setUsedTemplate] = useState<string | null>(null);
   const addressReq = useRef(0);
+  const [mode, setMode] = useState<'circle' | 'shape'>(() => (zone.shape && zone.shape.length > 2 ? 'shape' : 'circle'));
+  const [drawing, setDrawing] = useState(false);
 
   const set = (patch: Partial<Zone>) => setZone((z) => ({ ...z, ...patch }));
 
-  /** Moves the pin and looks up a readable address for it. */
-  const moveTo = async (latitude: number, longitude: number, opts: { recenter?: boolean; address?: string } = {}) => {
-    set({ latitude, longitude, ...(opts.address ? { address: opts.address } : {}) });
-    if (opts.recenter) setFocusKey((k) => k + 1);
+  /** Finds a readable street address for a spot (skipped when it's already known). */
+  const lookupAddress = async (latitude: number, longitude: number, known?: string) => {
     const req = ++addressReq.current;
-    if (opts.address) {
+    if (known) {
       setFindingAddress(false);
       return;
     }
@@ -69,6 +70,36 @@ export default function ZoneScreen() {
     if (req !== addressReq.current) return; // a newer move happened
     setFindingAddress(false);
     set({ address: address ?? undefined });
+  };
+
+  /**
+   * Moves the place and looks up a readable address for it. In "draw" mode a
+   * new spot clears the old drawing and starts drawing mode there.
+   */
+  const moveTo = async (latitude: number, longitude: number, opts: { recenter?: boolean; address?: string } = {}) => {
+    set({ latitude, longitude, ...(opts.address ? { address: opts.address } : {}), ...(mode === 'shape' ? { shape: undefined } : {}) });
+    if (mode === 'shape') setDrawing(true);
+    if (opts.recenter) setFocusKey((k) => k + 1);
+    await lookupAddress(latitude, longitude, opts.address);
+  };
+
+  /** A finished freehand drawing from the map. */
+  const onShape = (points: { lat: number; lng: number }[]) => {
+    const c = boundingCircle(points);
+    set({ shape: points, latitude: c.latitude, longitude: c.longitude, radius: Math.max(MIN_RADIUS, c.radius) });
+    setDrawing(false);
+    lookupAddress(c.latitude, c.longitude).catch(() => {});
+  };
+
+  const chooseMode = (m: 'circle' | 'shape') => {
+    if (m === mode) return;
+    setMode(m);
+    if (m === 'shape') {
+      setDrawing(true);
+    } else {
+      setDrawing(false);
+      set({ shape: undefined, radius: Math.min(MAX_RADIUS, Math.max(MIN_RADIUS, zone.radius)) });
+    }
   };
 
   const goToMyLocation = async (silent = false) => {
@@ -142,6 +173,7 @@ export default function ZoneScreen() {
 
   const save = async () => {
     if (!zone.name.trim()) return Alert.alert(t('zoneNeedName'));
+    if (mode === 'shape' && !(zone.shape && zone.shape.length > 2)) return Alert.alert(t('drawNeedShape'));
     for (const rule of [zone.onEnter, zone.onExit]) {
       if (!isValidWindow(rule.conditions)) return Alert.alert(t('zoneBadTime'));
       if (!rule.enabled) continue;
@@ -150,6 +182,10 @@ export default function ZoneScreen() {
         if (err) return Alert.alert(actionTypeName(a.type), err);
       }
     }
+    // If the place moved or was redrawn, measure inside/outside again from scratch.
+    const before = getZone(zone.id);
+    const geo = (z?: Zone) => (z ? JSON.stringify([z.latitude, z.longitude, z.radius, z.shape ?? null]) : '');
+    if (before && geo(before) !== geo(zone)) resetZoneState(zone.id);
     saveZone({ ...zone, name: zone.name.trim() });
     const res = await syncGeofences().catch(() => 'ok' as const);
     if (res === 'iosLimit') Alert.alert(t('zoneSavedWarning'), t('zoneIosLimit'));
@@ -289,13 +325,32 @@ export default function ZoneScreen() {
           </View>
         ) : null}
 
+        {/* Shape: circle or drawn by hand */}
+        <View style={[s.row, { backgroundColor: colors.surfaceAlt, borderRadius: radius.md, padding: 4, marginBottom: 10 }]}>
+          {(['circle', 'shape'] as const).map((m) => {
+            const on = mode === m;
+            return (
+              <Pressable
+                key={m}
+                onPress={() => chooseMode(m)}
+                style={[s.row, { flex: 1, justifyContent: 'center', paddingVertical: 10, borderRadius: radius.sm, backgroundColor: on ? colors.surface : 'transparent' }]}
+              >
+                <Icon name={m === 'circle' ? 'ellipse-outline' : 'brush-outline'} size={17} color={on ? k.color : colors.muted} />
+                <Text style={{ marginStart: 8, fontWeight: '700', color: on ? colors.ink : colors.muted }}>{m === 'circle' ? t('shapeCircle') : t('shapeDrawn')}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
         {/* Map */}
         <View>
           <PlaceMap
-            height={300}
-            pin={{ lat: zone.latitude, lng: zone.longitude, radius: zone.radius, color: k.color }}
+            height={320}
+            pin={{ lat: zone.latitude, lng: zone.longitude, radius: zone.radius, color: k.color, shape: mode === 'shape' ? zone.shape : undefined }}
             focusKey={focusKey}
             me={me}
+            drawing={drawing}
+            onShape={onShape}
             onPick={(lat, lng) => moveTo(lat, lng)}
             onTouching={setMapTouch}
           />
@@ -309,9 +364,26 @@ export default function ZoneScreen() {
             {findingAddress ? t('zoneFindingAddress') : zone.address || t('zoneAddressUnknown')}
           </Text>
         </View>
-        <Text style={[type.small, { paddingHorizontal: 4, marginBottom: 14 }]}>{t('zoneMapHint')}</Text>
+        {mode === 'shape' ? (
+          <View style={[s.row, { gap: 8, marginTop: 6, marginBottom: 8 }]}>
+            <Button
+              small
+              variant={drawing ? 'soft' : 'primary'}
+              icon={drawing ? 'hand-left-outline' : 'brush'}
+              title={drawing ? t('drawCancel') : zone.shape ? t('drawAgain') : t('drawStart')}
+              onPress={() => setDrawing((d) => !d)}
+            />
+            {zone.shape && zone.shape.length > 2 ? (
+              <Text style={[type.small, { flex: 1 }]} numberOfLines={2}>
+                {t('shapeAcross', { size: formatRadius(shapeSpan(zone.shape)) })}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+        <Text style={[type.small, { paddingHorizontal: 4, marginBottom: 14 }]}>{mode === 'shape' ? t('shapeHint') : t('zoneMapHint')}</Text>
 
         {/* Size */}
+        {mode === 'circle' ? (
         <View style={s.card}>
           <View style={[s.row, { justifyContent: 'space-between' }]}>
             <Text style={[type.body, { fontWeight: '700' }]}>{t('zoneRadius')}</Text>
@@ -330,6 +402,7 @@ export default function ZoneScreen() {
           />
           <Text style={type.small}>{t('zoneRadiusHint')}</Text>
         </View>
+        ) : null}
 
         <RuleEditor
           title={t('zoneWhenArrive')}

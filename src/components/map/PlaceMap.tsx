@@ -11,8 +11,9 @@ type WebViewHandle = { injectJavaScript: (js: string) => void; reload: () => voi
 type MessageEvent = { nativeEvent: { data: string } };
 const WebView = RNWebView as unknown as ComponentType<Record<string, unknown> & { ref?: Ref<WebViewHandle> }>;
 
-export type MapPlace = { id: string; lat: number; lng: number; radius: number; color: string; label: string; dim?: boolean };
-export type MapPin = { lat: number; lng: number; radius: number; color: string };
+type Pt = { lat: number; lng: number };
+export type MapPlace = { id: string; lat: number; lng: number; radius: number; color: string; label: string; dim?: boolean; shape?: Pt[] };
+export type MapPin = { lat: number; lng: number; radius: number; color: string; shape?: Pt[] };
 
 type Props = {
   /** Places drawn on the map (tap one to select it). */
@@ -28,9 +29,12 @@ type Props = {
   onSelectPlace?: (id: string) => void;
   /** True while a finger is on the map, so a parent ScrollView can stop scrolling. */
   onTouching?: (touching: boolean) => void;
+  /** Freehand drawing mode: the finger draws an outline instead of moving the map. */
+  drawing?: boolean;
+  onShape?: (points: Pt[]) => void;
 };
 
-type MapState = { places: MapPlace[]; pin: MapPin | null; me: { lat: number; lng: number } | null };
+type MapState = { places: MapPlace[]; pin: MapPin | null; me: { lat: number; lng: number } | null; drawing: boolean };
 
 // The map runs Leaflet (open-source) inside a WebView with free CARTO / OpenStreetMap
 // tiles, so it needs no Google Maps key and looks the same on iPhone and Android.
@@ -44,8 +48,9 @@ html,body,#map{margin:0;padding:0;height:100%;width:100%;background:#EAE6DE;}
 .pin:after{content:'';position:absolute;width:10px;height:10px;border-radius:50%;background:#fff;left:7px;top:7px}
 .tag{transform:translate(-50%,-50%);white-space:nowrap;font:600 12px -apple-system,Roboto,sans-serif;color:#fff;padding:4px 9px;border-radius:12px;box-shadow:0 2px 6px rgba(0,0,0,.25);display:inline-block}
 .me{width:14px;height:14px;border-radius:50%;background:#2F7BF6;border:3px solid #fff;box-shadow:0 0 0 6px rgba(47,123,246,.2)}
+#hint{display:none;position:absolute;z-index:999;left:50%;bottom:14px;transform:translateX(-50%);padding:8px 14px;border-radius:16px;background:rgba(30,77,64,.92);color:#fff;font:600 13px -apple-system,Roboto,sans-serif;white-space:nowrap}
 #off{display:none;position:absolute;z-index:999;left:10px;right:10px;top:10px;padding:8px 10px;border-radius:10px;background:rgba(22,24,27,.8);color:#fff;font:13px -apple-system,Roboto,sans-serif;text-align:center}
-</style></head><body><div id="map"></div><div id="off"></div>
+</style></head><body><div id="map"></div><div id="off"></div><div id="hint"></div>
 <script>${LEAFLET_JS}</script>
 <script>
 (function(){
@@ -62,25 +67,48 @@ html,body,#map{margin:0;padding:0;height:100%;width:100%;background:#EAE6DE;}
     placesLayer.clearLayers();
     state.places.forEach(function(p){
       var o=p.dim?0.35:1;
-      var c=L.circle([p.lat,p.lng],{radius:p.radius,color:p.color,weight:2,opacity:o,fillColor:p.color,fillOpacity:0.15*o}).addTo(placesLayer);
+      var style={color:p.color,weight:2,opacity:o,fillColor:p.color,fillOpacity:0.15*o};
+      var c=(p.shape&&p.shape.length>2)?L.polygon(p.shape.map(function(q){return [q.lat,q.lng];}),style).addTo(placesLayer):L.circle([p.lat,p.lng],L.extend({radius:p.radius},style)).addTo(placesLayer);
       var m=L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:'<div class="tag" style="background:'+p.color+';opacity:'+(p.dim?0.6:1)+'">'+p.label.replace(/[<>&]/g,'')+'</div>',iconSize:[0,0]})}).addTo(placesLayer);
       var sel=function(){send({type:'select',id:p.id});};
       c.on('click',sel);m.on('click',sel);
     });
   }
+  var pinLayer=L.layerGroup().addTo(map);
   function drawPin(){
-    if(!state.pin){ if(pinCircle){map.removeLayer(pinCircle);map.removeLayer(pinMarker);pinCircle=pinMarker=null;} return; }
-    var ll=[state.pin.lat,state.pin.lng];
-    if(!pinCircle){
-      pinCircle=L.circle(ll,{radius:state.pin.radius,color:state.pin.color,weight:2,fillColor:state.pin.color,fillOpacity:0.18}).addTo(map);
-      pinMarker=L.marker(ll,{draggable:true,icon:pinIcon(state.pin.color)}).addTo(map);
-      pinMarker.on('drag',function(e){pinCircle.setLatLng(e.target.getLatLng());});
-      pinMarker.on('dragend',function(e){var p=e.target.getLatLng();send({type:'pick',lat:p.lat,lng:p.lng});});
-    } else {
-      pinCircle.setLatLng(ll); pinCircle.setRadius(state.pin.radius); pinCircle.setStyle({color:state.pin.color,fillColor:state.pin.color});
-      pinMarker.setLatLng(ll); pinMarker.setIcon(pinIcon(state.pin.color));
+    pinLayer.clearLayers();
+    if(!state.pin) return;
+    var pin=state.pin, ll=[pin.lat,pin.lng];
+    if(pin.shape&&pin.shape.length>2){
+      L.polygon(pin.shape.map(function(q){return [q.lat,q.lng];}),{color:pin.color,weight:3,fillColor:pin.color,fillOpacity:0.2}).addTo(pinLayer);
+      return;
     }
+    var circle=L.circle(ll,{radius:pin.radius,color:pin.color,weight:2,fillColor:pin.color,fillOpacity:state.drawing?0.06:0.18,opacity:state.drawing?0.4:1}).addTo(pinLayer);
+    if(state.drawing) return;
+    var marker=L.marker(ll,{draggable:true,icon:pinIcon(pin.color)}).addTo(pinLayer);
+    marker.on('drag',function(e){circle.setLatLng(e.target.getLatLng());});
+    marker.on('dragend',function(e){var p=e.target.getLatLng();send({type:'pick',lat:p.lat,lng:p.lng});});
   }
+  // Freehand drawing with one finger.
+  var el=map.getContainer(), drawPts=[], drawLine=null, drawingNow=false;
+  function setDrawing(on){
+    var hs=[map.dragging,map.touchZoom,map.doubleClickZoom,map.boxZoom,map.keyboard];
+    hs.forEach(function(h){ if(!h) return; on?h.disable():h.enable(); });
+    var hint=document.getElementById('hint'); hint.textContent=${JSON.stringify(t('drawHint'))}; hint.style.display=on?'block':'none';
+  }
+  function touchPoint(e){var tt=e.touches[0]||e.changedTouches[0]; var r=el.getBoundingClientRect(); return L.point(tt.clientX-r.left,tt.clientY-r.top);}
+  function redrawLine(){ var lls=drawPts.map(function(p){return map.containerPointToLatLng(p);}); if(!drawLine) drawLine=L.polyline(lls,{color:(state.pin&&state.pin.color)||'#1E4D40',weight:4,dashArray:'1,8',lineCap:'round'}).addTo(map); else drawLine.setLatLngs(lls); }
+  el.addEventListener('touchstart',function(e){ if(!state.drawing||e.touches.length>1) return; e.preventDefault(); e.stopPropagation(); drawingNow=true; drawPts=[touchPoint(e)]; redrawLine(); },{passive:false,capture:true});
+  el.addEventListener('touchmove',function(e){ if(!state.drawing||!drawingNow) return; e.preventDefault(); e.stopPropagation(); var p=touchPoint(e), last=drawPts[drawPts.length-1]; if(!last||last.distanceTo(p)>3){drawPts.push(p); redrawLine();} },{passive:false,capture:true});
+  el.addEventListener('touchend',function(e){
+    if(!state.drawing||!drawingNow) return; e.preventDefault(); e.stopPropagation(); drawingNow=false;
+    var simp=L.LineUtil.simplify(drawPts,4);
+    if(drawLine){map.removeLayer(drawLine);drawLine=null;}
+    if(simp.length<3) return;
+    var b=L.bounds(simp); if(b.getSize().x<12&&b.getSize().y<12) return;
+    var lls=simp.map(function(p){var q=map.containerPointToLatLng(p);return {lat:q.lat,lng:q.lng};});
+    send({type:'shape',points:lls});
+  },{passive:false,capture:true});
   function drawMe(){
     if(!state.me){ if(meMarker){map.removeLayer(meMarker);meMarker=null;} return; }
     var ll=[state.me.lat,state.me.lng];
@@ -88,27 +116,30 @@ html,body,#map{margin:0;padding:0;height:100%;width:100%;background:#EAE6DE;}
     else meMarker.setLatLng(ll);
   }
   function focus(){
-    if(state.pin){ map.fitBounds(L.latLng(state.pin.lat,state.pin.lng).toBounds(state.pin.radius*2.6),{animate:true}); return; }
+    if(state.pin){
+      if(state.pin.shape&&state.pin.shape.length>2){ map.fitBounds(L.latLngBounds(state.pin.shape.map(function(q){return [q.lat,q.lng];})),{padding:[30,30],animate:true}); return; }
+      map.fitBounds(L.latLng(state.pin.lat,state.pin.lng).toBounds(state.pin.radius*2.6),{animate:true}); return;
+    }
     if(state.places.length){
       var b=L.latLngBounds([]);
-      state.places.forEach(function(p){b.extend(L.latLng(p.lat,p.lng).toBounds(p.radius*2.4));});
+      state.places.forEach(function(p){ if(p.shape&&p.shape.length>2){p.shape.forEach(function(q){b.extend([q.lat,q.lng]);});} else b.extend(L.latLng(p.lat,p.lng).toBounds(p.radius*2.4));});
       map.fitBounds(b,{padding:[24,24],maxZoom:16}); return;
     }
     if(state.me){ map.setView([state.me.lat,state.me.lng],14); return; }
     map.setView([31.5,34.9],7);
   }
-  map.on('click',function(e){ if(state.pin) send({type:'pick',lat:e.latlng.lat,lng:e.latlng.lng}); });
-  window.__update=function(s,doFocus){ var hadMe=!!state.me; state=s; drawPlaces(); drawPin(); drawMe(); if(doFocus||(!hadMe&&state.me&&!state.pin&&!state.places.length)) focus(); };
-  drawPlaces(); drawPin(); drawMe(); focus();
+  map.on('click',function(e){ if(state.pin&&!state.drawing&&!(state.pin.shape&&state.pin.shape.length>2)) send({type:'pick',lat:e.latlng.lat,lng:e.latlng.lng}); });
+  window.__update=function(s,doFocus){ var hadMe=!!state.me, wasDrawing=state.drawing; state=s; if(wasDrawing!==state.drawing) setDrawing(state.drawing); drawPlaces(); drawPin(); drawMe(); if(doFocus||(!hadMe&&state.me&&!state.pin&&!state.places.length)) focus(); };
+  setDrawing(state.drawing); drawPlaces(); drawPin(); drawMe(); focus();
   send({type:'ready'});
 })();
 </script></body></html>`;
 }
 
-export function PlaceMap({ places = [], pin, focusKey = 0, me = null, height, onPick, onSelectPlace, onTouching }: Props) {
+export function PlaceMap({ places = [], pin, focusKey = 0, me = null, height, onPick, onSelectPlace, onTouching, drawing = false, onShape }: Props) {
   const ref = useRef<WebViewHandle>(null);
   const [ready, setReady] = useState(false);
-  const state: MapState = { places, pin: pin ?? null, me };
+  const state: MapState = { places, pin: pin ?? null, me, drawing };
   const stateJson = JSON.stringify(state);
   // The page is built once; later changes are pushed in with injectJavaScript.
   const html = useMemo(() => buildHtml(state), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -127,6 +158,10 @@ export function PlaceMap({ places = [], pin, focusKey = 0, me = null, height, on
       if (msg.type === 'ready') setReady(true);
       else if (msg.type === 'pick' && typeof msg.lat === 'number' && typeof msg.lng === 'number') onPick?.(msg.lat, msg.lng);
       else if (msg.type === 'select' && typeof msg.id === 'string') onSelectPlace?.(msg.id);
+      else if (msg.type === 'shape' && Array.isArray(msg.points)) {
+        const pts = (msg.points as Pt[]).filter((p) => typeof p?.lat === 'number' && typeof p?.lng === 'number');
+        if (pts.length >= 3) onShape?.(pts);
+      }
     } catch {
       // ignore malformed messages
     }

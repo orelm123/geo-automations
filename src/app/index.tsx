@@ -53,7 +53,7 @@ function PlaceCard({ zone }: { zone: Zone }) {
         <View style={{ flex: 1, marginHorizontal: 12 }}>
           <Text style={type.title} numberOfLines={1}>{zone.name}</Text>
           <Text style={type.small} numberOfLines={1}>
-            {[zone.address, formatRadius(zone.radius)].filter(Boolean).join('  ·  ')}
+            {[zone.address, zone.shape && zone.shape.length > 2 ? t('shapeCustom') : formatRadius(zone.radius)].filter(Boolean).join('  ·  ')}
           </Text>
         </View>
         <Switch value={zone.enabled} onValueChange={toggle} trackColor={{ true: colors.primary, false: colors.line }} thumbColor={colors.white} ios_backgroundColor={colors.line} />
@@ -124,7 +124,7 @@ export default function HomeScreen() {
             <PlaceMap
               height={210}
               me={me}
-              places={zones.map((z) => ({ id: z.id, lat: z.latitude, lng: z.longitude, radius: z.radius, color: KIND_STYLE[z.kind].color, label: z.name, dim: !z.enabled }))}
+              places={zones.map((z) => ({ id: z.id, lat: z.latitude, lng: z.longitude, radius: z.radius, color: KIND_STYLE[z.kind].color, label: z.name, dim: !z.enabled, shape: z.shape }))}
               onSelectPlace={(id) => router.push({ pathname: '/zone/[id]', params: { id } })}
               onTouching={setMapTouch}
             />

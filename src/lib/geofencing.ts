@@ -2,7 +2,11 @@ import * as Location from 'expo-location';
 import { Platform } from 'react-native';
 import Storage from 'expo-sqlite/kv-store';
 import { getSettings, getZones } from './storage';
+import { distanceMeters, pointInShape } from './shape';
+import { t } from '../i18n';
 import type { Zone } from './types';
+
+export { distanceMeters };
 
 export const GEOFENCE_TASK = 'geo-automations-geofence';
 const STATE_KEY = 'regionState.v1';
@@ -26,13 +30,69 @@ export function setRegionState(zoneId: string, state: 'inside' | 'outside') {
   Storage.setItemSync(STATE_KEY, JSON.stringify(all));
 }
 
-export function distanceMeters(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }) {
-  const R = 6371000;
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const dLat = toRad(b.latitude - a.latitude);
-  const dLon = toRad(b.longitude - a.longitude);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.latitude)) * Math.cos(toRad(b.latitude)) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
+
+export const SHAPE_WATCH_TASK = 'geo-automations-shape-watch';
+const SHAPE_STATE_KEY = 'shapeState.v1';
+
+export function getShapeStates(): RegionState {
+  try {
+    return JSON.parse(Storage.getItemSync(SHAPE_STATE_KEY) ?? '{}');
+  } catch {
+    return {};
+  }
+}
+
+export function setShapeState(zoneId: string, state: 'inside' | 'outside') {
+  const all = getShapeStates();
+  all[zoneId] = state;
+  Storage.setItemSync(SHAPE_STATE_KEY, JSON.stringify(all));
+}
+
+/** Forget what we knew about a place (after it was moved or redrawn), so it's measured again. */
+export function resetZoneState(zoneId: string) {
+  const r = getRegionStates();
+  delete r[zoneId];
+  Storage.setItemSync(STATE_KEY, JSON.stringify(r));
+  const sh = getShapeStates();
+  delete sh[zoneId];
+  Storage.setItemSync(SHAPE_STATE_KEY, JSON.stringify(sh));
+}
+
+export function isInsideZone(coords: { latitude: number; longitude: number }, z: Zone): boolean {
+  if (z.shape && z.shape.length >= 3) return pointInShape({ lat: coords.latitude, lng: coords.longitude }, z.shape);
+  return distanceMeters(coords, z) <= z.radius;
+}
+
+/** Drawn places whose surrounding circle we're inside: their exact border needs GPS checks. */
+export function shapeZonesNearby(): Zone[] {
+  const states = getRegionStates();
+  return getZones().filter((z) => isActive(z) && z.shape && z.shape.length >= 3 && states[z.id] === 'inside');
+}
+
+/**
+ * Turns GPS tracking on while you're near a drawn place (inside its circle) and
+ * off again when you're not, so the exact border can be detected without
+ * draining the battery the rest of the time.
+ */
+export async function updateShapeWatch() {
+  const need = !getSettings().paused && shapeZonesNearby().length > 0;
+  const running = await Location.hasStartedLocationUpdatesAsync(SHAPE_WATCH_TASK).catch(() => false);
+  if (need && !running) {
+    await Location.startLocationUpdatesAsync(SHAPE_WATCH_TASK, {
+      accuracy: Location.Accuracy.High,
+      distanceInterval: 15,
+      timeInterval: 15_000,
+      pausesUpdatesAutomatically: false,
+      showsBackgroundLocationIndicator: false,
+      foregroundService: {
+        notificationTitle: t('shapeWatchTitle'),
+        notificationBody: t('shapeWatchBody'),
+        notificationColor: '#1E4D40',
+      },
+    });
+  } else if (!need && running) {
+    await Location.stopLocationUpdatesAsync(SHAPE_WATCH_TASK);
+  }
 }
 
 function isActive(z: Zone) {
@@ -72,6 +132,7 @@ export async function syncGeofences(): Promise<SyncResult> {
 
   if (zones.length === 0 || !perms.background) {
     if (running) await Location.stopGeofencingAsync(GEOFENCE_TASK);
+    await updateShapeWatch().catch(() => {});
     return zones.length > 0 && !perms.background ? 'noPermission' : 'ok';
   }
 
@@ -86,6 +147,7 @@ export async function syncGeofences(): Promise<SyncResult> {
     if (pos) {
       for (const z of unknown) {
         setRegionState(z.id, distanceMeters(pos.coords, z) <= z.radius ? 'inside' : 'outside');
+        if (z.shape) setShapeState(z.id, isInsideZone(pos.coords, z) ? 'inside' : 'outside');
       }
     }
   }
@@ -108,5 +170,6 @@ export async function syncGeofences(): Promise<SyncResult> {
       notifyOnExit: true,
     })),
   );
+  await updateShapeWatch().catch(() => {});
   return result;
 }
