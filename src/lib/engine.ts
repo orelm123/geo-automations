@@ -31,12 +31,14 @@ export async function handleZoneEvent(zoneOrId: Zone | string, trigger: TriggerK
   if (!force) setLastRunDate(zone.id, trigger, localDateString());
   addLog(entry);
 
+  const interactive = force ? { used: false } : undefined;
   for (let i = 0; i < rule.actions.length; i++) {
     const result = await runAction(rule.actions[i], {
       zone: zone.name,
       trigger,
       logId: entry.id,
       resultIndex: i,
+      interactive,
     });
     updateLogResult(entry.id, i, result);
   }

@@ -51,6 +51,8 @@ export type ActionResult = {
   label: string;
   status: ActionStatus;
   detail?: string;
+  /** For "waiting_tap": what tapping does (lets the log finish it too). */
+  tap?: import('./notifications').TapAction;
 };
 
 export type LogEntry = {

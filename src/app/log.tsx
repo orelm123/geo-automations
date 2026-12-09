@@ -1,6 +1,7 @@
-import { Alert, FlatList, Text, View } from 'react-native';
+import { Alert, FlatList, Pressable, Text, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { clearLog, getLog } from '../lib/storage';
+import { runPendingTap } from '../lib/notifications';
 import { useStored } from '../lib/useStore';
 import { ACTION_ICONS, ActionStatus, LogEntry } from '../lib/types';
 import { Card, colors, styles } from '../components/ui';
@@ -32,6 +33,11 @@ function Entry({ e }: { e: LogEntry }) {
             {ACTION_ICONS[r.type]} {r.label || r.type} <Text style={{ color: STATUS[r.status].color, fontWeight: '600' }}>{STATUS[r.status].text}</Text>
           </Text>
           {r.detail ? <Text style={styles.hint}>{r.detail}</Text> : null}
+          {r.status === 'waiting_tap' && r.tap ? (
+            <Pressable onPress={() => runPendingTap(e.id, i, r.tap!)} style={{ marginTop: 4 }}>
+              <Text style={{ color: colors.primary, fontWeight: '600' }}>▶ Do it now</Text>
+            </Pressable>
+          ) : null}
         </View>
       ))}
     </Card>

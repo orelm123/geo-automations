@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import { canSendSmsDirectly, sendSmsDirectly } from '../../modules/device-actions/src';
 import { fillTemplate } from './conditions';
 import { sendGmail } from './gmail';
-import { showNotification } from './notifications';
+import { performTap, showNotification, TapAction } from './notifications';
 import type { Action, ActionResult, TriggerKind } from './types';
 
 export type RunContext = {
@@ -10,6 +10,12 @@ export type RunContext = {
   trigger: TriggerKind;
   logId: string;
   resultIndex: number;
+  /**
+   * The app is open (e.g. the "Test" button): do one-tap actions right away
+   * instead of posting a notification. Only the first one can run directly,
+   * because after it the other app is in front.
+   */
+  interactive?: { used: boolean };
 };
 
 function digitsOnly(phone: string) {
@@ -43,7 +49,16 @@ export async function runAction(a: Action, ctx: RunContext): Promise<ActionResul
   const fill = (t: string) => fillTemplate(t, ctx);
   const label = describeAction(a);
   const where = ctx.trigger === 'enter' ? `Arrived at ${ctx.zone}` : `Left ${ctx.zone}`;
-  const tapData = (tap: Parameters<typeof showNotification>[2]) => ({ ...tap, logId: ctx.logId, resultIndex: ctx.resultIndex });
+  // One-tap actions: run now if the app is open, otherwise notify and wait for a tap.
+  const needsTap = async (title: string, body: string, tap: TapAction): Promise<ActionResult> => {
+    if (ctx.interactive && !ctx.interactive.used) {
+      ctx.interactive.used = true;
+      await performTap(tap);
+      return { type: a.type, label, status: 'sent', detail: 'Opened directly (app was open)' };
+    }
+    await showNotification(title, body, { tap, logId: ctx.logId, resultIndex: ctx.resultIndex });
+    return { type: a.type, label, status: 'waiting_tap', tap };
+  };
 
   try {
     switch (a.type) {
@@ -58,18 +73,12 @@ export async function runAction(a: Action, ctx: RunContext): Promise<ActionResul
           return { type: a.type, label, status: 'sent' };
         }
         // iPhone: Apple doesn't allow apps to send SMS silently.
-        await showNotification(`${where}: text ${a.to}`, `Tap to send: "${body}"`, tapData({ tap: { kind: 'smsCompose', to: a.to, body } }));
-        return { type: a.type, label, status: 'waiting_tap' };
+        return needsTap(`${where}: text ${a.to}`, `Tap to send: "${body}"`, { kind: 'smsCompose', to: a.to, body });
       }
       case 'whatsapp': {
         const body = fill(a.body);
         // WhatsApp has no automatic sending for personal accounts.
-        await showNotification(
-          `${where}: WhatsApp ${a.phone}`,
-          `Tap to send: "${body}"`,
-          tapData({ tap: { kind: 'openUrl', url: whatsappUrl(a.phone, body) } }),
-        );
-        return { type: a.type, label, status: 'waiting_tap' };
+        return needsTap(`${where}: WhatsApp ${a.phone}`, `Tap to send: "${body}"`, { kind: 'openUrl', url: whatsappUrl(a.phone, body) });
       }
       case 'reminder': {
         await showNotification(`⏰ ${where}`, fill(a.text));
@@ -77,12 +86,7 @@ export async function runAction(a: Action, ctx: RunContext): Promise<ActionResul
       }
       case 'openApp': {
         // Phones block apps from opening other apps from the background.
-        await showNotification(
-          `${where}`,
-          `Tap to open ${a.appName}`,
-          tapData({ tap: { kind: 'openApp', androidPackage: a.androidPackage, url: a.url } }),
-        );
-        return { type: a.type, label, status: 'waiting_tap' };
+        return needsTap(where, `Tap to open ${a.appName}`, { kind: 'openApp', androidPackage: a.androidPackage, url: a.url });
       }
     }
   } catch (e) {

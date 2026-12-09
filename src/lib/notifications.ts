@@ -24,6 +24,13 @@ Notifications.setNotificationHandler({
   }),
 });
 
+/** Asks once at startup so reminders and one-tap actions can show up. */
+export async function ensureNotificationPermission() {
+  await setupNotificationChannel();
+  const perm = await Notifications.getPermissionsAsync();
+  if (!perm.granted && perm.canAskAgain) await Notifications.requestPermissionsAsync();
+}
+
 export async function setupNotificationChannel() {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
@@ -35,13 +42,15 @@ export async function setupNotificationChannel() {
 }
 
 export async function showNotification(title: string, body: string, data: TapData = {}) {
+  const perm = await Notifications.getPermissionsAsync();
+  if (!perm.granted) throw new Error('Notifications are turned off. Allow them in the app Settings screen.');
   await Notifications.scheduleNotificationAsync({
     content: { title, body, data, sound: true },
     trigger: Platform.OS === 'android' ? { channelId: CHANNEL_ID } : null,
   });
 }
 
-async function performTap(tap: TapAction) {
+export async function performTap(tap: TapAction) {
   switch (tap.kind) {
     case 'openUrl':
       await Linking.openURL(tap.url);
@@ -80,5 +89,15 @@ export async function handleNotificationResponse(response: Notifications.Notific
     }
   } finally {
     Notifications.clearLastNotificationResponse();
+  }
+}
+
+/** Finishes a "waiting for tap" action from the activity log. */
+export async function runPendingTap(logId: string, resultIndex: number, tap: TapAction) {
+  try {
+    await performTap(tap);
+    updateLogResult(logId, resultIndex, { status: 'sent', detail: 'Opened from the log' });
+  } catch (e) {
+    updateLogResult(logId, resultIndex, { status: 'failed', detail: String(e) });
   }
 }

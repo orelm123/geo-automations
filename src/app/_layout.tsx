@@ -2,13 +2,13 @@ import { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
-import { handleNotificationResponse, setupNotificationChannel } from '../lib/notifications';
+import { ensureNotificationPermission, handleNotificationResponse } from '../lib/notifications';
 import { syncGeofences } from '../lib/geofencing';
 import { colors } from '../components/ui';
 
 export default function RootLayout() {
   useEffect(() => {
-    setupNotificationChannel();
+    ensureNotificationPermission().catch(() => {});
     syncGeofences().catch(() => {});
 
     // A "one tap" notification opened the app (from closed state)…
