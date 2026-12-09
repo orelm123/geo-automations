@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as Location from 'expo-location';
 import Slider from '@react-native-community/slider';
@@ -13,7 +13,7 @@ import { boundingCircle, shapeSpan } from '../../lib/shape';
 import { handleZoneEvent } from '../../lib/engine';
 import { isValidWindow } from '../../lib/conditions';
 import { addressFor, PlaceResult, searchPlaces } from '../../lib/address';
-import { actionTypeName } from '../../lib/actions';
+import { actionTypeName, recipientLabel } from '../../lib/actions';
 import { TEMPLATES } from '../../lib/templates';
 import { Action, TriggerKind, Zone, ZONE_KINDS } from '../../lib/types';
 import { colors, isDark, KIND_STYLE, radius, type, useThemeVersion } from '../../theme';
@@ -33,6 +33,24 @@ function newZone(): Zone {
     onEnter: emptyRule(),
     onExit: { ...emptyRule(), enabled: false },
   };
+}
+
+/** People who get a message automatically (no tap) from this place: email, and SMS on Android. */
+function autoRecipients(z?: Zone): string[] {
+  if (!z || !z.enabled) return [];
+  const out: string[] = [];
+  for (const rule of [z.onEnter, z.onExit]) {
+    if (!rule.enabled) continue;
+    for (const a of rule.actions) {
+      if (a.type === 'email' || (a.type === 'sms' && Platform.OS === 'android')) {
+        for (const r of a.to) {
+          const who = recipientLabel(r);
+          if (!out.includes(who)) out.push(who);
+        }
+      }
+    }
+  }
+  return out;
 }
 
 function formatRadius(m: number) {
@@ -184,8 +202,21 @@ export default function ZoneScreen() {
         if (err) return Alert.alert(actionTypeName(a.type), err);
       }
     }
-    // If the place moved or was redrawn, measure inside/outside again from scratch.
     const before = getZone(zone.id);
+    // Safety check: people who will now get messages with no tap from you.
+    const added = autoRecipients(zone).filter((who) => !autoRecipients(before).includes(who));
+    if (added.length > 0) {
+      Alert.alert(t('autoSendTitle'), t('autoSendText', { who: added.join(', ') }), [
+        { text: t('cancel'), style: 'cancel' },
+        { text: t('save'), onPress: () => commit(before) },
+      ]);
+      return;
+    }
+    await commit(before);
+  };
+
+  const commit = async (before: Zone | undefined) => {
+    // If the place moved or was redrawn, measure inside/outside again from scratch.
     const geo = (z?: Zone) => (z ? JSON.stringify([z.latitude, z.longitude, z.radius, z.shape ?? null]) : '');
     if (before && geo(before) !== geo(zone)) resetZoneState(zone.id);
     saveZone({ ...zone, name: zone.name.trim() });

@@ -39,6 +39,8 @@ async function checkShapes(coords: { latitude: number; longitude: number; accura
     const now = isInsideZone(coords, z) ? 'inside' : 'outside';
     if (shapes[z.id] === now) continue;
     setShapeState(z.id, now);
+    // First measurement for this drawn place: record it, don't treat it as a crossing.
+    if (shapes[z.id] === undefined) continue;
     await setupNotificationChannel();
     await handleZoneEvent(z.id, now === 'inside' ? 'enter' : 'exit');
   }
@@ -60,8 +62,16 @@ async function onGeofence({ data, error }: TaskManager.TaskManagerTaskBody<Geofe
   const newState = entering ? 'inside' : 'outside';
 
   // Ignore repeats (e.g. iOS re-reporting "inside" at startup, or GPS jitter).
-  if (getRegionStates()[zoneId] === newState) return;
+  const before = getRegionStates()[zoneId];
+  if (before === newState) return;
   setRegionState(zoneId, newState);
+  // Not known before: this is the phone's first report after the place was
+  // registered (Android and iPhone both report the current state right away),
+  // not a real crossing. Record it but don't send anything.
+  if (before === undefined) {
+    if (getZone(zoneId)?.shape) await updateShapeWatch().catch(() => {});
+    return;
+  }
 
   const zone = getZone(zoneId);
   if (zone?.shape && zone.shape.length >= 3) {

@@ -40,7 +40,7 @@ All data (zones, rules, log) stays on the phone.
 - **Languages:** English, Hebrew, Arabic (right-to-left layout), Russian, Spanish. Picked automatically from the phone, changeable in Settings.
 - **Dark mode:** follows the phone, or pick Light or Dark in Settings. The map turns dark too.
 - **Terms of use, privacy policy, accessibility statement and open-source licenses:** the terms are shown on first launch and must be accepted; everything is readable any time from Settings, which also has **Delete all my data**. Fill in your details in `src/lib/legal.ts` before publishing (see `docs/compliance/LEGAL_AUDIT.md`).
-- **Reliable by design:** duplicate arrive/leave reports within 90 seconds are ignored, one failing action never stops the others, Gmail retries once on a weak signal, places are re-registered every time the app opens, and a friendly "Try again" screen replaces any crash.
+- **Reliable by design:** duplicate arrive/leave reports within 90 seconds are ignored, the same place and direction won't send again within 10 minutes, the phone's first report after a place is saved never sends anything, saving new automatic recipients asks for confirmation, one failing action never stops the others, Gmail retries once on a weak signal, places are re-registered every time the app opens, and a friendly "Try again" screen replaces any crash.
 - A short welcome setup: language, terms, then permissions, with an animated start screen.
 
 ---

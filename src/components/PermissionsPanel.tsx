@@ -74,7 +74,11 @@ export function PermissionsPanel({ showBattery = true }: { showBattery?: boolean
       refresh();
     };
     if (Platform.OS === 'android') {
-      Alert.alert(t('permLocationAndroidTitle'), t('permLocationAndroidText'), [{ text: t('continue'), onPress: go }]);
+      // Google Play's "prominent disclosure": shown before the location permission prompts.
+      Alert.alert(t('permLocationAndroidTitle'), t('permLocationAndroidText'), [
+        { text: t('later'), style: 'cancel' },
+        { text: t('continue'), onPress: go },
+      ]);
     } else {
       go();
     }

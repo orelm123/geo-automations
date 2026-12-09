@@ -48,8 +48,9 @@ export default function SettingsScreen() {
     setBusy(true);
     try {
       if (gmail) {
-        await disconnectGmail();
+        const revoked = await disconnectGmail();
         setGmail(null);
+        if (!revoked) Alert.alert(t('gmailDisconnect'), t('gmailRevokeFailed'));
       } else {
         setGmail(await connectGmail());
       }
@@ -68,13 +69,14 @@ export default function SettingsScreen() {
         style: 'destructive',
         onPress: async () => {
           setBusy(true);
+          let revoked = true;
           try {
-            await deleteAllUserData();
+            revoked = await deleteAllUserData();
             setGmail(null);
           } finally {
             setBusy(false);
           }
-          Alert.alert(t('deleteAllDone'));
+          Alert.alert(t('deleteAllDone'), revoked ? undefined : t('gmailRevokeFailed'));
         },
       },
     ]);

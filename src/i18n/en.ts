@@ -233,8 +233,8 @@ const en = {
   permLocationOk: 'Allowed all the time',
   permLocationPartial: 'Only while using the app',
   permLocationNo: 'Not allowed',
-  permLocationAndroidTitle: 'Allow location all the time',
-  permLocationAndroidText: 'On the next screen choose "Allow all the time" so your places work when the app is closed.',
+  permLocationAndroidTitle: "Location, also when the app is closed",
+  permLocationAndroidText: "Geo Automations collects location data to notice when you arrive at or leave your places and run your automations, even when the app is closed or not in use. Your location stays on this phone and is not sent to the developer. On the next screens allow location, then choose \"Allow all the time\".",
   permLocationIosTitle: 'Choose "Always"',
   permLocationIosText: 'In Settings, open Location and choose "Always", with Precise Location on.',
   permNotifications: 'Notifications',
@@ -311,6 +311,10 @@ const en = {
   termsAccepted: "You accepted these terms.",
 
   // Privacy, accessibility, data
+  skipCooldown: "already ran less than 10 minutes ago",
+  gmailRevokeFailed: "Gmail was disconnected on this phone, but Google could not be reached to remove the app's access. When you are online, you can remove it in your Google Account under third-party connections.",
+  autoSendTitle: "Send automatically?",
+  autoSendText: "When this place triggers, messages will be sent to {who} automatically, without asking you first. Make sure they agree to get them.",
   termsH9: "Who provides the app",
   termsP9: "The app is provided by {operator}. For questions, requests or complaints, write to {email}. Nothing in these terms takes away rights that the law gives you and that cannot be waived.",
   termsReadPrivacy: "Read the privacy policy",

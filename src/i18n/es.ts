@@ -223,8 +223,8 @@ const es: Record<TranslationKey, string> = {
   permLocationOk: 'Permitida todo el tiempo',
   permLocationPartial: 'Solo mientras usas la app',
   permLocationNo: 'No permitida',
-  permLocationAndroidTitle: 'Permite la ubicación todo el tiempo',
-  permLocationAndroidText: 'En la siguiente pantalla elige "Permitir todo el tiempo" para que tus lugares funcionen con la app cerrada.',
+  permLocationAndroidTitle: "Ubicación, también con la app cerrada",
+  permLocationAndroidText: "Geo Automations recopila datos de ubicación para notar cuándo llegas a tus lugares o sales de ellos y ejecutar tus automatizaciones, incluso cuando la app está cerrada o no se usa. Tu ubicación se queda en este teléfono y no se envía al desarrollador. En las siguientes pantallas permite la ubicación y luego elige «Permitir todo el tiempo».",
   permLocationIosTitle: 'Elige "Siempre"',
   permLocationIosText: 'En Ajustes, abre Ubicación y elige "Siempre", con Ubicación exacta activada.',
   permNotifications: 'Notificaciones',
@@ -300,6 +300,10 @@ const es: Record<TranslationKey, string> = {
   termsAccepted: "Aceptaste estos términos.",
 
   // Privacy, accessibility, data
+  skipCooldown: "ya se ejecutó hace menos de 10 minutos",
+  gmailRevokeFailed: "Gmail se desconectó en este teléfono, pero no se pudo contactar con Google para quitar el acceso de la app. Cuando tengas conexión, puedes quitarlo en tu cuenta de Google, en conexiones de terceros.",
+  autoSendTitle: "¿Enviar automáticamente?",
+  autoSendText: "Cuando este lugar se active, se enviarán mensajes a {who} automáticamente, sin preguntarte antes. Asegúrate de que aceptan recibirlos.",
   termsH9: "Quién ofrece la app",
   termsP9: "La app la ofrece {operator}. Para preguntas, solicitudes o quejas, escribe a {email}. Nada en estos términos te quita derechos que la ley te da y a los que no se puede renunciar.",
   termsReadPrivacy: "Leer la política de privacidad",

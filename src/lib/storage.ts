@@ -134,7 +134,7 @@ export function appendLogResults(logId: string, results: LogEntry['results']) {
  * terms acceptance are kept so the app stays usable.
  */
 export function clearUserData() {
-  for (const key of [ZONES_KEY, LOG_KEY, LAST_RUN_KEY, RECENT_KEY]) Storage.removeItemSync(key);
+  for (const key of [ZONES_KEY, LOG_KEY, LAST_RUN_KEY, RECENT_KEY, LAST_RUN_AT_KEY]) Storage.removeItemSync(key);
   notify();
 }
 
@@ -177,6 +177,22 @@ export function hasAcceptedTerms() {
 // direction inside this window are treated as one.
 
 const RECENT_KEY = 'recentEvents.v1';
+const LAST_RUN_AT_KEY = 'lastRunAt.v1';
+/** After a rule ran, the same place and direction won't send again for this long (stops border "flapping"). */
+export const COOLDOWN_MS = 10 * 60 * 1000;
+
+/** True if this place and direction already ran within the cooldown. */
+export function inCooldown(zoneId: string, trigger: string, now = Date.now()): boolean {
+  const last = readJson<Record<string, number>>(LAST_RUN_AT_KEY, {})[`${zoneId}:${trigger}`];
+  return last != null && now - last >= 0 && now - last < COOLDOWN_MS;
+}
+
+export function markRun(zoneId: string, trigger: string, now = Date.now()) {
+  const all = readJson<Record<string, number>>(LAST_RUN_AT_KEY, {});
+  for (const k of Object.keys(all)) if (now - all[k] > COOLDOWN_MS) delete all[k];
+  all[`${zoneId}:${trigger}`] = now;
+  writeJson(LAST_RUN_AT_KEY, all);
+}
 const DUPLICATE_WINDOW_MS = 90 * 1000;
 
 /** Records the event and returns false if the same one already happened moments ago. */

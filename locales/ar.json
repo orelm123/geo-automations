@@ -1,0 +1,6 @@
+{
+  "NSContactsUsageDescription": "يستخدم Geo Automations جهات اتصالك لتختار من يتلقى رسائلك.",
+  "NSLocationWhenInUseUsageDescription": "يستخدم Geo Automations موقعك لوضع الأماكن على الخريطة.",
+  "NSLocationAlwaysAndWhenInUseUsageDescription": "يستخدم Geo Automations موقعك في الخلفية لتشغيل الأتمتة عندما تصل إلى مكان أو تغادره.",
+  "NSLocationAlwaysUsageDescription": "يستخدم Geo Automations موقعك في الخلفية لتشغيل الأتمتة عندما تصل إلى مكان أو تغادره."
+}

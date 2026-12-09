@@ -28,7 +28,7 @@
 | List of installed apps (Android) | "Open app" picker (`modules/device-actions`) | Phone only |
 
 - **Transfers outside Israel:** yes, indirectly, to Google, Apple, Meta and the map providers when those features are used. The developer itself receives nothing.
-- **Sensitive information:** yes. Location data is listed as "information of special sensitivity" under Amendment 13 of the Privacy Protection Law. It is processed on the user's own phone.
+- **Sensitive information:** possibly, not automatically. *(Corrected in the second pass, see S-6.1.)* Amendment 13 does not make every location coordinate "information of special sensitivity". Its item 7 covers two things: location and traffic data created by a licensed communications provider, and location data about a person that can reveal other sensitive information, such as health or religious belief (for example, a saved place that is a clinic or a place of worship). The app's data is processed on the user's own phone.
 - **Phone backups:** Android's default backup setting is on (Expo's default `allowBackup` is true and `app.config.ts` does not change it), and iPhone backs up app data to iCloud by default. So the app's data can end up in the user's own Google or Apple backup. The old privacy text said data stays "only on this phone". This is now stated correctly.
 
 ---
@@ -38,7 +38,7 @@
 **Honest assessment: the app is in reasonable technical shape for an Israeli launch, but it is not ready to publish yet, and nothing here proves legal compliance.**
 
 What works in your favour:
-- The design is very privacy-friendly. You run no servers, collect nothing yourself and have no analytics. If this stays true, many heavy obligations of the Privacy Protection Law (database registration or notification, the 2017 Data Security Regulations, a privacy officer) appear not to apply to you, because you do not hold a database. A lawyer should confirm this.
+- The design is very privacy-friendly. You run no servers, collect nothing yourself and have no analytics. If this stays true, many heavy obligations of the Privacy Protection Law (database registration or notification, the 2017 Data Security Regulations, a privacy officer) appear not to apply to you, because you do not hold a database. This is a lawyer's call, not a finding of compliance. The second pass (S-6.2) lists what can change it.
 - There are no payments, so consumer protection rules on pricing, subscriptions and cancellation do not apply today.
 - No secrets or keys are exposed in the code.
 
@@ -274,10 +274,364 @@ Legal requirements and how they relate to this app:
 | Requirement | Source | Applies? | What the app needs |
 |---|---|---|---|
 | Accessibility of internet services, including apps: standard SI 5568 level AA, accessibility statement, exemptions | Equal Rights for Persons with Disabilities Law, 1998 ([Nevo](https://www.nevo.co.il/law_html/law01/p214m2_001.htm)); Accessibility of Service Regulations, 2013, reg. 35 and following ([Nevo](https://www.nevo.co.il/law_html/law01/500_865.htm)); Commission exemption service ([gov.il](https://www.gov.il/he/service/application_for_exemption_internet_people_with_disabilities)); SI 5568 publication ([gov.il](https://www.gov.il/BlobFolder/legalinfo/israeli_accessibility_standards_pdf/he/sitedocs_si-5568-2-september-2023.pdf)) | **Depends on circumstances**: an app offered to the public is generally covered, but exemptions exist for very small businesses (turnover up to 100,000 NIS or an עוסק פטור, per the regulation text; some guides cite other bands, for example [Kol Zchut](https://www.kolzchut.org.il/he/פטור_מחובת_הנגשה_לאתרי_אינטרנט_ואפליקציות)) | If not exempt: meet SI 5568 AA on two operating systems, publish an accessibility statement with contact details. Statutory damages without proof of harm exist (section 19NA of the law), which is why claims are common. |
-| Privacy: definition of "database" (excludes a collection for personal, non-business use), sensitive information (includes location data), duty to inform (s. 11), registration/notification (s. 8) | Privacy Protection Law, 1981, as amended by Amendment 13, in force 14 August 2025 ([Knesset text of the amendment](https://fs.knesset.gov.il/25/law/25_ls_bk_4326099.pdf)); Privacy Protection Authority services: [notification](https://www.gov.il/he/service/notice-obligation), [registration](https://www.gov.il/he/service/registration_in_the_database) | **Probably not to the developer**, who holds no database. Users' own use is personal. **Recommended anyway:** a clear privacy policy (also required by the stores). | Keep the no-server design, or re-review before adding any server or analytics. |
+| Privacy: definition of "database" (excludes a collection for personal, non-business use), sensitive information (item 7: provider location data, and location that reveals other sensitive information), duty to inform (s. 11), registration/notification (s. 8) | Privacy Protection Law, 1981, as amended by Amendment 13, in force 14 August 2025 ([Knesset text of the amendment](https://fs.knesset.gov.il/25/law/25_ls_bk_4326099.pdf)); Privacy Protection Authority services: [notification](https://www.gov.il/he/service/notice-obligation), [registration](https://www.gov.il/he/service/registration_in_the_database) | **Probably not to the developer**, who holds no database. Users' own use is personal. Second pass (S-6.2) lists what can change this; a lawyer must confirm. **Recommended anyway:** a clear privacy policy (also required by the stores). | Keep the no-server design, or re-review before adding any server or analytics. |
 | Data security | Privacy Protection Regulations (Data Security), 2017 | Apply to database owners and holders. **Probably not applicable** while you hold no data. | None now. |
 | Consumer protection | Consumer Protection Law, 1981 | **Not applicable**: no payments. | Re-check before charging money. |
 | Unfair terms | Standard Contracts Law, 1982 | **Applies** to the terms of use, a standard contract | Lawyer review of the liability and jurisdiction clauses. |
 | Gmail sending scope | Google: [Gmail scopes](https://developers.google.com/workspace/gmail/api/auth/scopes) (gmail.send is "sensitive"); [sensitive scope verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification) | **Applies** if Gmail sending is offered to the public | Verification and a privacy policy on your own domain. |
 
 Secondary sources used for orientation only (not official): Schwebel law firm summary of the accessibility regulations and exemptions; Or-Hof guide to Amendment 13; Kol Zchut pages on website and app accessibility. Where they differ from the regulation text, the regulation text should be followed, and a lawyer should confirm the current amounts.
+
+---
+
+# Second pass (9 December 2026)
+
+This pass looks for risks the first pass missed. It does not repeat the first pass. Each item gives the evidence in the code, the severity, and what kind of requirement it is:
+
+- **Law:** an Israeli legal requirement, or a likely one. A lawyer must confirm.
+- **Platform:** a Google Play, App Store or Google OAuth requirement. Without it the app is rejected or a feature stops working.
+- **Recommendation:** good practice.
+
+**Status words**
+- **Done:** changed in this pass, typecheck and lint pass. Not tried on a phone.
+- **Open:** needs you, a lawyer, a professional, a store form, or a test on a real phone.
+
+**How the native settings were checked:** `npx expo prebuild` was run on a scratch copy of the project, before and after the changes, and the generated `AndroidManifest.xml` and iOS `Info.plist` were read. The Android manifest that libraries add on top (the final "merged" manifest) only exists after a full Gradle build. That build was not run here. Instead, each library's own manifest was read (`node_modules/*/android/src/main/AndroidManifest.xml`). Check the merged manifest in the first real build.
+
+## S-1. Background location
+
+**S-1.1. Android permissions in the generated manifest.** Medium. Platform. **Done.**
+- Evidence: the manifest asked for `ACCESS_BACKGROUND_LOCATION`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `POST_NOTIFICATIONS`, `READ_CONTACTS`, `SEND_SMS`, `RECEIVE_BOOT_COMPLETED`, `VIBRATE` and `INTERNET`.
+- It also asked for three permissions the app never uses, all coming from the Expo template: `SYSTEM_ALERT_WINDOW` ("display over other apps"), `READ_EXTERNAL_STORAGE` and `WRITE_EXTERNAL_STORAGE`. Unused sensitive permissions draw reviewer questions and must be explained in Data safety.
+- Fix: all three are blocked in `app.config.ts` (`android.blockedPermissions`). After the change, prebuild shows them as `tools:node="remove"`. The development build keeps "display over other apps" for its debug tools; store builds don't.
+- **Needs a rebuild.**
+
+**S-1.2. Purpose of each location permission.**
+- Foreground location (`expo-location` geofencing and "My location") detects places and centres the map.
+- Background location: geofences run while the app is closed (`src/lib/geofencing.ts`, `src/lib/backgroundTask.ts`).
+- Foreground service of type `location` (declared by `expo-location`'s manifest): GPS tracking near a hand-drawn place (`SHAPE_WATCH_TASK`), with a visible notification.
+- `RECEIVE_BOOT_COMPLETED` (from `expo-task-manager`'s `TaskBroadcastReceiver`): restores background tasks after a restart or app update.
+
+**S-1.3. In-app disclosure before background location.** High. Platform (Google Play). **Done in code. Open: store listing and video.**
+- Evidence: `src/components/PermissionsPanel.tsx` (around line 78) showed a short dialog, "On the next screen choose 'Allow all the time'…".
+- Google Play's rule ([Google Play help 9799150](https://support.google.com/googleplay/android-developer/answer/9799150?hl=en)) says the disclosure must:
+  - be shown in normal use, before the permission prompt;
+  - use the word "location";
+  - say the app collects it "even when the app is closed or not in use";
+  - say what it is used for.
+- The old text did not say what is collected or why.
+- Fix: new dialog text in all 5 languages. It says Geo Automations collects location data to notice arrivals and departures and run automations, even when the app is closed or not in use, and that location stays on the phone. A "Later" button was added. Nothing is requested unless the user taps Continue.
+- Open:
+  - Google also wants the same disclosure in the store description and on your website.
+  - The Play Console "location permissions" declaration needs a video of about 30 seconds showing the disclosure, the permission prompt and the feature working in the background.
+  - Google doesn't list geofencing apps as automatically approved. Each app is judged on its main feature, so approval is not guaranteed.
+
+**S-1.4. Android 14 foreground service type.** Medium. Platform. **Open.**
+- Evidence: `FOREGROUND_SERVICE_LOCATION` plus a `location`-type service from `expo-location`.
+- Google Play asks apps that target Android 14 to declare each foreground service type in Play Console (App content), with a short description and often a video.
+
+**S-1.5. iPhone settings.** Medium. Platform (App Review). **Done.**
+- Evidence from the generated `Info.plist`:
+  - `UIBackgroundModes` = `location`, `fetch`.
+  - Location texts were good, except the older key `NSLocationAlwaysUsageDescription`, which showed the library's generic text "Allow $(PRODUCT_NAME) to access your location".
+  - There were unused generic texts for motion (`NSMotionUsageDescription`, from `expo-location`) and Face ID (`NSFaceIDUsageDescription`, from `expo-secure-store`, which the app never uses).
+  - All texts were English only.
+- Apple reviewers reject vague or unused permission texts.
+- Fix in `app.config.ts`:
+  - `locationAlwaysPermission` now has a real purpose text.
+  - `motionUsagePermission: false` removes the motion text.
+  - `expo-secure-store` was removed from the project (not used anywhere), which removes the Face ID text.
+  - Permission texts were added in Hebrew, Arabic, Russian and Spanish (`locales/*.json`, wired through `locales` in `app.config.ts`). Prebuild now creates `he.lproj`, `ar.lproj`, `ru.lproj` and `es.lproj`.
+- Open: `fetch` background mode comes from a library and is probably unused. Leave it unless Apple asks.
+- **Needs a rebuild.**
+
+## S-2. Data and backups
+
+**S-2.1. Full data map.**
+- **On the phone** (SQLite key-value store from `expo-sqlite/kv-store`):
+  - `zones.v1`: places and their actions, including recipients' names, phone numbers and emails, and message texts.
+  - `log.v1`: the last 300 events, with place names, recipient labels and error text.
+  - `lastRun.v1`, `recentEvents.v1`, `lastRunAt.v1`: run bookkeeping (place ids and times).
+  - `regionState.v1`, `shapeState.v1`: inside or outside each place.
+  - `settings.v1`, `language.v1`, `themePref.v1`.
+  - The Google Sign-In SDK keeps its own session on the phone.
+  - Notifications can show message text and recipient names on the lock screen.
+- **Sent off the phone:** see the table at the start of this report. In addition:
+  - Google receives the email itself through the Gmail API.
+  - On Android, SMS sent directly by the app normally also appear in the phone's SMS app (the system stores them).
+  - WhatsApp messages go through the WhatsApp app.
+
+**S-2.2. Backups.** Medium. Recommendation (privacy by design). **Open: your decision.**
+- Android: the generated manifest has `android:allowBackup="true"` with no exclusion rules (the backup rules that existed belonged to `expo-secure-store`, now removed). So Android Auto Backup can copy the whole SQLite store, including recipients' phone numbers, to the user's Google Drive, protected by their Google account.
+- iPhone: app data is included in iCloud and computer backups by default.
+- The privacy policy already says this.
+- Options:
+  - (a) Keep backups. Users keep their places when they move to a new phone.
+  - (b) Set `android.allowBackup: false` in `app.config.ts` (needs a rebuild). Less data in cloud backups, but places are lost on a new phone. iPhone would need a native change.
+- Recommendation: (a), with the disclosure already in place, unless your lawyer prefers (b).
+
+**S-2.3. What "Delete all my data" removes (checked in `src/lib/deleteData.ts`, `src/lib/storage.ts`).** **Done (one gap fixed).**
+- Removes:
+  - places with their actions and recipients, the log, and run bookkeeping (`zones.v1`, `log.v1`, `lastRun.v1`, `recentEvents.v1`, `lastRunAt.v1`);
+  - inside/outside state (`regionState.v1`, `shapeState.v1`).
+- Stops geofencing and the drawn-place GPS watch (`syncGeofences()` with no places), and clears notifications on screen.
+- If Gmail is connected, it calls Google to revoke the app's access, then signs out.
+- Keeps language, theme, pause switch, "welcome done" and terms acceptance. None of these are personal information about other people.
+- **Gap found and fixed:** `disconnectGmail()` ignored a failed revoke. With no internet, Google kept the access while the user was told everything was deleted.
+  - Now `disconnectGmail()` reports whether the revoke reached Google.
+  - Both "Disconnect" and "Delete all my data" tell the user when it didn't, and where to remove access in their Google Account (`gmailRevokeFailed`, 5 languages).
+- Not removed (cannot be removed by the app):
+  - copies in phone backups taken earlier;
+  - emails in the Gmail "Sent" folder;
+  - SMS in the phone's SMS app;
+  - WhatsApp chats;
+  - anything the recipients received;
+  - Google's and Apple's own logs of address lookups, and the map providers' server logs.
+
+**S-2.4. Log retention.** Low. Recommendation. **Open: your decision.**
+- The log keeps the last 300 events with no time limit (`MAX_LOG` in `src/lib/storage.ts`).
+- Suggested policy: also delete entries older than 90 days, and keep "Clear" and "Delete all my data".
+- Not changed, because retention periods are a business decision.
+
+## S-3. Message automation safety
+
+**S-3.1. A message could be sent right after saving a place or opening the app.** High. Recommendation (safety). **Done.**
+- Evidence: Android registers geofences with `INITIAL_TRIGGER_ENTER | INITIAL_TRIGGER_EXIT` (`node_modules/expo-location/.../GeofencingTaskConsumer.kt`, line 168). On iPhone `requestStateForRegion` is called (`EXGeofencingTaskConsumer.m`, line 94). So the phone reports "inside" or "outside" right after registration.
+- The app ignores the report only if it already knows the state, and it only knows the state if a position was available when the place was saved (`syncGeofences`).
+- With no position (GPS off, indoors), saving your Home place while at home could send the "arrived home" messages at once.
+- Fix:
+  - `src/lib/backgroundTask.ts`: a report for a place whose state is still unknown is recorded but sends nothing.
+  - The same rule applies to the first GPS reading of a hand-drawn place.
+
+**S-3.2. Repeated messages when standing near the border.** High. Recommendation (safety). **Done.**
+- Evidence: duplicates were blocked only within 90 seconds (`DUPLICATE_WINDOW_MS`). GPS drift at a border can produce arrive, leave, arrive several minutes apart, and each one sent messages again.
+- Fix: a 10-minute cooldown per place and direction (`COOLDOWN_MS`, `inCooldown` and `markRun` in `src/lib/storage.ts`, checked in `src/lib/engine.ts`, line 31). A skipped run is shown in Activity as "already ran less than 10 minutes ago" (5 languages).
+- "Test now" is not affected.
+- Side effect: if you leave and come back within 10 minutes, the second arrival sends nothing.
+
+**S-3.3. Gmail retry could send the same email twice.** Medium. Recommendation. **Done (partly).**
+- Evidence: `sendGmail` retried after any 5xx answer or any connection error. A 500 or 504 answer can come after Gmail already accepted the email.
+- Fix (`src/lib/gmail.ts`): retry only when the request clearly didn't go through (no connection, 429 "too many requests", or 503 "unavailable").
+- Small leftover risk: a connection that drops after Google received the email still causes one retry. The Gmail API has no way to prevent this completely.
+
+**S-3.4. Late or out-of-order location events.** Medium. Recommendation. **Open.**
+- Phones may deliver a crossing a few minutes late (the README already says so). Geofence events carry no time, so the app can't tell a late event from a fresh one.
+- The state tracking ignores a repeated "inside" or "outside". The cooldown limits repeats.
+- An "arrived" message can still go out after you have already left again. A full fix (checking the current position before sending) would cost battery. Consider it after testing on phones.
+
+**S-3.5. Permissions revoked, no GPS, no internet, app closed.** Medium. **Behaviour checked in code. Open: phone test.**
+- **Background location turned off:** `syncGeofences()` stops monitoring, and the home screen shows a warning (`homeLocationWarning`). Nothing is sent.
+- **Notifications off:** reminders and one-tap actions fail and are logged as "Notifications are turned off" (`src/lib/notifications.ts`, line 48). The failure notice itself can't be shown.
+- **SMS permission off (Android):** SMS falls back to a one-tap notification (`canSendSmsDirectly()`, `src/lib/actions.ts`, line 101).
+- **No GPS:** geofences fall back to network location. Drawn places ignore GPS readings less accurate than 60 m (`MAX_ACCURACY`).
+- **No internet:** Gmail fails after one retry, is logged as failed and the user gets a notification. There is no later re-send queue, which avoids late or duplicate emails.
+- **App closed or killed by the system:** the background task still runs.
+- **After a restart:** `expo-task-manager` re-registers on boot.
+- **Force-stopped by the user:** Android removes the geofences until the app is opened. The app re-registers places every time it opens. iPhone behaviour after a swipe-away should be confirmed on a device.
+- **None of this was tried on a phone.**
+
+**S-3.6. Unwanted automatic messages.** High. Recommendation (safety, and it reduces legal exposure). **Done.**
+- Already there:
+  - "Test now" with a confirmation that warns messages really go out;
+  - "Pause all automations" in Settings;
+  - "At most once a day" per trigger;
+  - recipients are required;
+  - templates have no recipients.
+- Added (`src/app/zone/[id].tsx`, `autoRecipients`): when saving a place adds people who will get a message with no tap (email, and SMS on Android), the app lists them and asks to confirm: "messages will be sent to … automatically, without asking you first. Make sure they agree to get them" (5 languages).
+
+## S-4. Google Play and App Store
+
+**S-4.1. SMS permission on Google Play.** High. Platform. **Open.**
+- Google Play allows `SEND_SMS` for an app that isn't the default SMS app only through listed exceptions. **"Device automation"** is one of them: "apps that enable the user to automate repetitive actions across multiple areas of the OS" ([Google Play help 10208820](https://support.google.com/googleplay/android-developer/answer/10208820?hl=en)).
+- Geo Automations appears to match. But approval is "subject to Google Play review" and needs the Permissions Declaration Form, so it is not guaranteed.
+- Fallback: a Play build without `SEND_SMS`. SMS then becomes one tap, as on iPhone, and the code already handles this.
+
+**S-4.2. Google Play Data safety.** High. Platform. **Open.**
+- The form must match the privacy policy. Google treats data the app sends off the phone as "collected" or "shared", with exceptions such as data the user explicitly chooses to send.
+- Items to consider when filling it in:
+  - **Location:** stays on the phone, except saved-place coordinates sent to the phone's geocoder (a system service) and the map area sent to OpenFreeMap.
+  - **Contacts, and emails or phone numbers of recipients:** sent to Gmail when the user sets up email.
+  - **Message content:** sent to Gmail.
+  - **Email address:** from Google sign-in.
+  - Encrypted in transit: yes (HTTPS).
+  - Users can delete their data: yes, in the app.
+- How each item is classified is a judgment call. Answer honestly and keep notes.
+
+**S-4.3. Gmail (`gmail.send`) verification.** High. Platform. **Open.**
+- `gmail.send` is a sensitive scope ([Gmail scopes](https://developers.google.com/workspace/gmail/api/auth/scopes)). The README tells you to keep the Google project in "Testing" with yourself as a test user.
+- In Testing, a user's authorization **expires 7 days after they agree** ([Google Cloud help 15549945](https://support.google.com/cloud/answer/15549945?hl=en)). Email automations then stop working until the user reconnects Gmail. The app shows "Google sign-in expired" in Activity.
+- Unverified apps show a warning and are capped at 100 users in total.
+- For a public launch you need:
+  - sensitive-scope verification: privacy policy on your own domain, app home page, scope justification, demo video;
+  - acceptance of the Google API Services User Data Policy.
+- Otherwise, launch without Gmail sending.
+
+**S-4.4. App Store privacy details and privacy manifest.** Medium. Platform. **Done in code. Open: App Store Connect.**
+- Added `ios.privacyManifests` in `app.config.ts` with the reasons commonly needed by React Native and Expo:
+  - UserDefaults CA92.1
+  - file timestamps C617.1
+  - system boot time 35F9.1
+  - disk space E174.1
+- Expo's guide says these may need to be declared by the app ([Expo: Apple privacy](https://docs.expo.dev/guides/apple-privacy/)). Prebuild now writes them into `PrivacyInfo.xcprivacy`.
+- If Apple's email after upload asks for another reason, add it.
+- App Store Connect "App Privacy" answers must match the privacy policy, as for Data safety.
+- **Needs a rebuild.**
+
+**S-4.5. Everything still needed for store submission.** **Open.**
+- Privacy policy URL, and an accessibility statement on a web page.
+- Data safety form, and App Privacy answers.
+- Background location: declaration and video.
+- Foreground service type declaration.
+- SMS Permissions Declaration (or a build without SMS).
+- Gmail OAuth verification (or no Gmail).
+- Store descriptions that mention background location.
+- Content rating questionnaire, target audience, and an ads declaration ("no ads").
+- Support email.
+- Real operator details in `src/lib/legal.ts`.
+- A store build: the `production` profile in `eas.json`.
+
+## S-5. Accessibility (second look)
+
+**S-5.1. Map and drawing.** High. Law (if the regulations apply) and WCAG. **Open.**
+- The map is a web page inside the app (`PlaceMap.tsx`).
+- Not usable with VoiceOver or TalkBack:
+  - dragging the pin;
+  - tapping the map to place it;
+  - freehand drawing (finger path; a screen reader takes over touch, so drawing is not possible);
+  - tapping place labels on the home map.
+- Usable alternatives: address search, "My location", the size slider (labelled in the first pass), and the place cards below the map.
+- Drawn places cannot be created without the map. Circle places can.
+- Recommended next step: a list of nearby addresses to choose from, and a note in the drawing hint that drawing needs touch.
+- **Device test needed.**
+
+**S-5.2. Other controls.** **Done.**
+- A scan of every `Pressable`, `Switch`, `TextInput` and `Slider` in `src/` found one remaining control without a role (the `Card` component in `ui.tsx`). Fixed.
+- Native pieces (system dialogs, time picker, modal sheets, permission prompts) come from the phone and are expected to be accessible. Not verified on a device.
+
+**S-5.3. Large text.** Medium. **Open: device test.**
+- No screen turns off text scaling. Only the day buttons cap growth at 1.4x.
+- At the largest sizes, expect cut-off text in rows set to one line:
+  - place name and address on cards;
+  - conditions line;
+  - log lines;
+  - the 40-point day buttons.
+
+**S-5.4. What can be checked automatically and what needs a phone.**
+- **Checked automatically here:**
+  - colour contrast of the main colour pairs (script);
+  - that every interactive control has a role or name (code scan);
+  - typecheck, lint and that the app bundle builds.
+- **Needs a phone and a person:**
+  - TalkBack and VoiceOver reading order and labels;
+  - right-to-left reading in Hebrew and Arabic;
+  - the largest font size and display zoom;
+  - switch and keyboard access;
+  - the map alternatives;
+  - announcements of errors;
+  - notifications.
+- No physical accessibility testing has been done.
+
+## S-6. Accuracy of the legal report
+
+**S-6.1. Location as "information of special sensitivity" (corrected).** **Done in this report.**
+- The first pass said location data is listed as specially sensitive. That was too broad.
+- Item 7 of the definition in the consolidated text of Amendment 13 covers:
+  1. "נתוני מיקום ונתוני תעבורה" as defined in the Criminal Procedure (Enforcement Powers – Communication Data) Law, 2008, that were **created by a licensed communications provider**;
+  2. **"נתונים אודות מיקומו של אדם שיש בהם כדי ללמד על"** information in items (1)–(6) or (8)–(9), such as health, sexual life, religious beliefs or origin.
+- The app's GPS readings are not provider data. A saved place could fall under the second part if it reveals such information, for example a clinic or a place of worship.
+- Separately, location is an example of an identifier in the definition of "personal information".
+- Source: [Knesset consolidated text](https://fs.knesset.gov.il/25/law/25_ls_bk_4326099.pdf). This is a consolidated working version. A lawyer should check the final wording published in Reshumot.
+
+**S-6.2. "No developer server, so certain duties don't apply" (re-assessed).** Medium. Law. **Open: lawyer.**
+- The reasoning still holds as far as the code shows: the developer never receives place, contact, message or location data. A collection kept "for personal use, not for business purposes" is excluded from "database", which covers users' own data on their phones.
+- Things that can change the conclusion, and that a lawyer should weigh:
+  1. Support and privacy requests sent to your email create a small collection that you hold. It is probably minor, but it is yours.
+  2. Google Play Console and App Store Connect give you statistics and crash reports about users. These are mostly anonymous, but you do receive them.
+  3. Whether a developer who designs the processing can be treated as the "controller" (בעל שליטה) even without receiving the data. Amendment 13 changed these definitions.
+  4. Any future server, analytics, crash reporting or account system.
+  5. General privacy-invasion rules (for example in section 2 of the law) apply to everyone, whether or not they hold a database.
+- The report's wording was softened to "probably" and "a lawyer must confirm".
+
+**S-6.3. Conclusions that need an Israeli lawyer.**
+- Accessibility applicability and exemption.
+- The "database" and "controller" questions (S-6.2).
+- Whether specific saved places make location specially sensitive (S-6.1).
+- Liability and jurisdiction clauses in the terms.
+- Whether the backup default is acceptable (S-2.2).
+- The wording of the privacy policy, terms and accessibility statement.
+
+## S-7. Repository and intellectual property
+
+**S-7.1. Secrets in Git history.** **Done: none found.**
+- All commits on all branches were searched for:
+  - Google API keys (`AIza…`), OAuth client secrets (`GOCSPX`, `client_secret`), private keys (`BEGIN … KEY`), AWS, Slack and GitHub tokens, and `password=`;
+  - committed `.env`, keystore, `.p8`/`.p12`, `google-services.json` and `GoogleService-Info.plist` files.
+- Only placeholders were found, for example `GOOGLE_MAPS_ANDROID_API_KEY=AIza...` in an old `.env.example`.
+- The EAS project id and Google client ids are public identifiers, not secrets.
+- `.env.example` still mentioned an "Android maps key" that no longer exists. Fixed.
+
+**S-7.2. LICENSE and third-party assets.** **Open** (same as C-17 and C-19).
+- `LICENSE` is still Expo's template MIT notice in a public repository.
+- All runtime libraries have permissive licenses. Ionicons is MIT.
+- The map data is ODbL, with attribution shown on the map and in Settings.
+- The OpenFreeMap tiles are free to use with attribution, under their own terms.
+
+**S-7.3. Branding and trademarks.** Low to medium. **Open.**
+- The app uses Google's and WhatsApp's logos (Ionicons `logo-google`, `logo-whatsapp`) and their names to describe the integrations. This is generally accepted as describing what an app works with, but:
+  - Google sign-in has branding guidelines that Google's verification may check;
+  - the store listing must not suggest Google or Meta endorse the app.
+- "Geo Automations" is a descriptive name. Search the Israel Patent Office and the stores for similar names before launch.
+
+## Second pass: changes made
+
+| File | Change |
+|---|---|
+| `src/lib/backgroundTask.ts` | A first state report for a place (or the first GPS reading of a drawn place) no longer sends messages |
+| `src/lib/storage.ts`, `src/lib/engine.ts` | 10-minute cooldown per place and direction, cleared by "Delete all my data" |
+| `src/lib/gmail.ts` | Retry only when the email clearly didn't go through. `disconnectGmail()` reports whether Google revoked access |
+| `src/lib/deleteData.ts`, `src/app/settings.tsx` | The user is told when Google access could not be revoked |
+| `src/app/zone/[id].tsx` | Confirmation before saving new automatic recipients |
+| `src/components/PermissionsPanel.tsx` | Google Play-style background location disclosure, with "Later" |
+| `src/components/ui.tsx` | Role for tappable cards |
+| `src/i18n/*.ts` | 4 new texts and 2 rewritten texts, in all 5 languages |
+| `app.config.ts` | Blocked 3 unused Android permissions; iPhone purpose texts fixed; motion text removed; privacy manifest reasons; iPhone permission texts in 4 more languages |
+| `locales/he.json`, `ar.json`, `ru.json`, `es.json` | **New:** translated iPhone permission texts |
+| `package.json`, `package-lock.json` | Removed the unused `expo-secure-store` |
+| `.env.example` | Removed the stale "Android maps key" mention |
+| `docs/compliance/LEGAL_AUDIT.md` | Corrected the location-data and "no server" statements; added this second pass |
+
+**Checks:**
+- `npm run typecheck`: passed.
+- `npx expo lint`: passed.
+- `npx expo export --platform android`: the bundle builds.
+- `npx expo prebuild` on a scratch copy: the generated Android manifest and iOS `Info.plist` show the intended changes.
+- No automated tests exist. Nothing was tried on a phone. No Google or Apple review has happened.
+
+**Rebuild:**
+- The `app.config.ts` changes (permissions, iPhone texts, privacy manifest) and removing `expo-secure-store` change native settings, so **a new build is needed**, including a new development build.
+- The other changes are JavaScript and load with `npx expo start` on the current development build.
+
+## Second pass: outstanding items
+
+**You:** decide on backups (S-2.2) and log retention (S-2.4).
+
+**Store forms:**
+- Data safety and App Privacy (S-4.2, S-4.4).
+- Background location declaration and video (S-1.3).
+- Foreground service type (S-1.4).
+- SMS declaration (S-4.1).
+- Gmail verification (S-4.3).
+
+**Developer:**
+- Make a new build and test on Android and iPhone:
+  - first launch;
+  - the location disclosure;
+  - saving a place while standing in it with GPS off;
+  - the cooldown;
+  - Delete all my data with and without internet;
+  - reading the final merged Android manifest.
+- Optional: accessible place picker (S-5.1), late-event check (S-3.4).
+
+**Lawyer:** S-6.2 and S-6.3.
+
+**Accessibility professional:** S-5.1, S-5.3, S-5.4.

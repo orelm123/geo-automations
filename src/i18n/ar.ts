@@ -223,8 +223,8 @@ const ar: Record<TranslationKey, string> = {
   permLocationOk: 'مسموح طوال الوقت',
   permLocationPartial: 'فقط أثناء استخدام التطبيق',
   permLocationNo: 'غير مسموح',
-  permLocationAndroidTitle: 'السماح بالموقع طوال الوقت',
-  permLocationAndroidText: 'في الشاشة التالية اختر "السماح طوال الوقت" لتعمل أماكنك عندما يكون التطبيق مغلقًا.',
+  permLocationAndroidTitle: "الموقع، حتى عندما يكون التطبيق مغلقًا",
+  permLocationAndroidText: "يجمع Geo Automations بيانات الموقع لمعرفة متى تصل إلى أماكنك أو تغادرها وتشغيل الأتمتة، حتى عندما يكون التطبيق مغلقًا أو غير مستخدم. يبقى موقعك على هذا الهاتف ولا يُرسل إلى المطور. في الشاشات التالية اسمح بالوصول إلى الموقع، ثم اختر \"السماح طوال الوقت\".",
   permLocationIosTitle: 'اختر "دائمًا"',
   permLocationIosText: 'في الإعدادات، افتح الموقع واختر "دائمًا"، مع تشغيل الموقع الدقيق.',
   permNotifications: 'الإشعارات',
@@ -300,6 +300,10 @@ const ar: Record<TranslationKey, string> = {
   termsAccepted: "لقد وافقت على هذه الشروط.",
 
   // Privacy, accessibility, data
+  skipCooldown: "تم تشغيله قبل أقل من 10 دقائق",
+  gmailRevokeFailed: "تم فصل Gmail على هذا الهاتف، لكن تعذر الوصول إلى Google لإزالة وصول التطبيق. عندما تكون متصلًا بالإنترنت، يمكنك إزالته من حساب Google ضمن اتصالات الجهات الخارجية.",
+  autoSendTitle: "إرسال تلقائي؟",
+  autoSendText: "عند تفعيل هذا المكان، ستُرسل الرسائل إلى {who} تلقائيًا دون أن نسألك أولًا. تأكد من موافقتهم على تلقيها.",
   termsH9: "من يقدم التطبيق",
   termsP9: "يقدم التطبيق {operator}. للأسئلة أو الطلبات أو الشكاوى، اكتب إلى {email}. لا شيء في هذه الشروط ينتقص من حقوق يمنحك إياها القانون ولا يمكن التنازل عنها.",
   termsReadPrivacy: "قراءة سياسة الخصوصية",

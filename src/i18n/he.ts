@@ -223,8 +223,8 @@ const he: Record<TranslationKey, string> = {
   permLocationOk: 'מאושר כל הזמן',
   permLocationPartial: 'רק בזמן השימוש באפליקציה',
   permLocationNo: 'לא מאושר',
-  permLocationAndroidTitle: 'אישור מיקום כל הזמן',
-  permLocationAndroidText: 'במסך הבא בחרו "אישור כל הזמן" כדי שהמקומות יעבדו גם כשהאפליקציה סגורה.',
+  permLocationAndroidTitle: "מיקום, גם כשהאפליקציה סגורה",
+  permLocationAndroidText: "Geo Automations אוספת נתוני מיקום כדי לזהות מתי הגעתם למקומות שלכם או עזבתם אותם ולהפעיל את האוטומציות, גם כשהאפליקציה סגורה או לא בשימוש. המיקום נשאר בטלפון הזה ואינו נשלח למפתח. במסכים הבאים אשרו גישה למיקום ואז בחרו \"אישור כל הזמן\".",
   permLocationIosTitle: 'בחרו "תמיד"',
   permLocationIosText: 'בהגדרות, פתחו את "מיקום" ובחרו "תמיד", עם "מיקום מדויק" פועל.',
   permNotifications: 'התראות',
@@ -300,6 +300,10 @@ const he: Record<TranslationKey, string> = {
   termsAccepted: "אישרת את התנאים האלה.",
 
   // Privacy, accessibility, data
+  skipCooldown: "כבר רץ לפני פחות מ־10 דקות",
+  gmailRevokeFailed: "Gmail נותק בטלפון הזה, אבל לא הצלחנו להתחבר ל־Google כדי להסיר את הגישה של האפליקציה. כשתהיו מחוברים לאינטרנט, אפשר להסיר אותה בחשבון Google, בחלק של חיבורים לאפליקציות צד שלישי.",
+  autoSendTitle: "לשלוח אוטומטית?",
+  autoSendText: "כשהמקום הזה יופעל, הודעות יישלחו אל {who} אוטומטית, בלי לשאול אתכם קודם. ודאו שהם מסכימים לקבל אותן.",
   termsH9: "מי מספק את האפליקציה",
   termsP9: "האפליקציה מסופקת על ידי {operator}. לשאלות, בקשות או תלונות אפשר לכתוב אל {email}. שום דבר בתנאים אלה אינו גורע מזכויות שהחוק מקנה לכם ושאי אפשר לוותר עליהן.",
   termsReadPrivacy: "לקריאת מדיניות הפרטיות",
