@@ -7,25 +7,28 @@ import type { ZoneKind } from './lib/types';
 // are swapped when the theme changes, so `colors.primary` always reads the
 // current one. Screens call useThemeVersion() so they re-render on a switch.
 
+// Text colors were chosen for a contrast ratio of at least 4.5:1 against the
+// backgrounds they sit on (WCAG 2.0 AA / Israeli Standard 5568). Use onColor()
+// for text and icons placed on a colored background.
 const light = {
   bg: '#F3F1EC',
   surface: '#FFFFFF',
   surfaceAlt: '#EBE7DF',
   ink: '#16181B',
   inkSoft: '#3C3F44',
-  muted: '#7A756C',
+  muted: '#68635B',
   line: '#E3DED4',
   primary: '#1E4D40',
   primarySoft: '#DCE8E2',
-  accent: '#E0643C',
+  accent: '#BF4F29',
   accentSoft: '#FBE3D9',
-  arrive: '#1F8A68',
+  arrive: '#17735A',
   arriveSoft: '#DDF1E8',
-  leave: '#C2562E',
+  leave: '#A54422',
   leaveSoft: '#F8E1D6',
-  danger: '#C23A2E',
+  danger: '#B03429',
   dangerSoft: '#F8DEDA',
-  warning: '#B7791F',
+  warning: '#8A5A12',
   warningSoft: '#FBEFD5',
   white: '#FFFFFF',
   mapBg: '#EAE6DE',
@@ -39,7 +42,7 @@ const dark: typeof light = {
   inkSoft: '#CBC7BF',
   muted: '#8F8B83',
   line: '#30353A',
-  primary: '#2F8A6F',
+  primary: '#47AF8E',
   primarySoft: '#1C3A31',
   accent: '#E8704A',
   accentSoft: '#3D2418',
@@ -146,6 +149,28 @@ export function setThemePref(pref: ThemePref) {
 
 Appearance.addChangeListener(() => apply());
 if (getThemePref() !== 'system') applyNativeScheme(getThemePref());
+
+function luminance(hex: string) {
+  const h = hex.replace('#', '').slice(0, 6);
+  const ch = [0, 2, 4].map((i) => {
+    const c = parseInt(h.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+}
+
+/** Contrast ratio between two #RRGGBB colors (1 to 21). */
+export function contrast(a: string, b: string) {
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
+
+const DARK_INK = '#101214';
+
+/** White or near-black, whichever reads better on the given background color. */
+export function onColor(bg: string) {
+  return contrast('#FFFFFF', bg) >= 4.5 || contrast('#FFFFFF', bg) >= contrast(DARK_INK, bg) ? '#FFFFFF' : DARK_INK;
+}
 
 export function isDark() {
   return isDarkNow;

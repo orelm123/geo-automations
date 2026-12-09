@@ -39,12 +39,20 @@ export async function connectGmail(): Promise<string | null> {
   return res.data.user.email;
 }
 
-export async function disconnectGmail() {
+/**
+ * Removes the app's access at Google (revoke) and signs out on the phone.
+ * Returns false if Google couldn't be reached, so only the phone was signed out.
+ */
+export async function disconnectGmail(): Promise<boolean> {
   ensureConfigured();
+  let revoked = true;
   try {
     await GoogleSignin.revokeAccess();
-  } catch {}
+  } catch {
+    revoked = false;
+  }
   await GoogleSignin.signOut();
+  return revoked;
 }
 
 /** Restores the saved session without any UI. Returns the email, or null if not connected. */
@@ -122,12 +130,17 @@ export async function sendGmail(to: string, subject: string, body: string): Prom
       body: JSON.stringify({ raw }),
     });
 
-  // A weak signal right at the door is common: try once more after a short wait.
-  let res: Response;
+  // A weak signal right at the door is common: try once more after a short wait,
+  // but only when Google clearly did not take the email (no connection, "too many
+  // requests", "unavailable"). Other server errors may mean it was already sent,
+  // and a second try could send it twice.
+  let res: Response | null = null;
   try {
     res = await send();
-    if (res.status >= 500 || res.status === 429) throw new Error(`retry ${res.status}`);
   } catch {
+    // No connection: nothing reached Google.
+  }
+  if (!res || res.status === 429 || res.status === 503) {
     await new Promise((r) => setTimeout(r, 4000));
     res = await send();
   }

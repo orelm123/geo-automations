@@ -4,9 +4,9 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TERMS_VERSION, updateSettings } from '../lib/storage';
 import { PermissionsPanel } from '../components/PermissionsPanel';
-import { AgreeBox, TermsText } from '../components/Terms';
+import { AgreeBox, PrivacyLink, TermsText } from '../components/Terms';
 import { Button, Icon, s } from '../components/ui';
-import { colors, radius, type, useThemeVersion } from '../theme';
+import { colors, onColor, radius, type, useThemeVersion } from '../theme';
 import { getLanguage, Language, LANGUAGES, setLanguage, t, useLanguageVersion } from '../i18n';
 
 export default function WelcomeScreen() {
@@ -45,7 +45,7 @@ export default function WelcomeScreen() {
           <View style={{ width: 76, height: 76, borderRadius: 24, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', marginBottom: 24 }}>
             <Icon name="navigate" size={38} color={colors.white} />
           </View>
-          <Text style={[type.display, { fontSize: 34, lineHeight: 40 }]}>{t('welcomeTitle')}</Text>
+          <Text accessibilityRole="header" style={[type.display, { fontSize: 34, lineHeight: 40 }]}>{t('welcomeTitle')}</Text>
           <Text style={[type.body, { color: colors.inkSoft, marginTop: 12, fontSize: 16, lineHeight: 23 }]}>{t('welcomeText')}</Text>
 
           <View style={[s.row, { gap: 10, marginTop: 26, marginBottom: 30 }]}>
@@ -69,9 +69,11 @@ export default function WelcomeScreen() {
                 <Pressable
                   key={l.code}
                   onPress={() => chooseLanguage(l.code)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: on }}
                   style={{ paddingVertical: 10, paddingHorizontal: 16, borderRadius: radius.pill, marginEnd: 8, marginBottom: 8, backgroundColor: on ? colors.primary : colors.surface, borderWidth: 1, borderColor: on ? colors.primary : colors.line }}
                 >
-                  <Text style={{ fontWeight: '700', color: on ? colors.white : colors.inkSoft }}>{l.name}</Text>
+                  <Text style={{ fontWeight: '700', color: on ? onColor(colors.primary) : colors.inkSoft }}>{l.name}</Text>
                 </Pressable>
               );
             })}
@@ -80,9 +82,12 @@ export default function WelcomeScreen() {
         </>
       ) : step === 1 ? (
         <>
-          <Text style={[type.display, { marginBottom: 14 }]}>{t('termsTitle')}</Text>
+          <Text accessibilityRole="header" style={[type.display, { marginBottom: 14 }]}>{t('termsTitle')}</Text>
           <TermsText />
-          <View style={{ gap: 12, marginTop: 24 }}>
+          <View style={{ marginTop: 12 }}>
+            <PrivacyLink />
+          </View>
+          <View style={{ gap: 12, marginTop: 12 }}>
             <AgreeBox value={agree} onChange={setAgree} />
             <Button title={t('termsAccept')} icon="arrow-forward" onPress={acceptTerms} disabled={!agree} />
             <Button title={t('back')} variant="ghost" onPress={() => go(0)} />
@@ -90,7 +95,7 @@ export default function WelcomeScreen() {
         </>
       ) : (
         <>
-          <Text style={[type.display, { marginBottom: 8 }]}>{t('welcomePermTitle')}</Text>
+          <Text accessibilityRole="header" style={[type.display, { marginBottom: 8 }]}>{t('welcomePermTitle')}</Text>
           <Text style={[type.body, { color: colors.inkSoft, marginBottom: 20, lineHeight: 22 }]}>{t('welcomePermText')}</Text>
           <PermissionsPanel />
           <View style={{ gap: 10, marginTop: 10 }}>

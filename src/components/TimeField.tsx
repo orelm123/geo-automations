@@ -33,6 +33,8 @@ export function TimeField({ label, value, onChange }: { label: string; value: st
         <>
           <Pressable
             onPress={() => setOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`${label}: ${value}`}
             style={{ borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, paddingVertical: 12, alignItems: 'center', backgroundColor: colors.surface }}
           >
             <Text style={{ fontSize: 18, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] }}>{value}</Text>

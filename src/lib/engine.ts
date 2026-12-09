@@ -1,6 +1,6 @@
 import { actionTypeName, runAction } from './actions';
 import { checkConditions, localDateString } from './conditions';
-import { addLog, appendLogResults, claimEvent, getSettings, getZone, newId, setLastRunDate } from './storage';
+import { addLog, appendLogResults, claimEvent, getSettings, getZone, inCooldown, markRun, newId, setLastRunDate } from './storage';
 import type { ActionResult, LogEntry, TriggerKind, Zone } from './types';
 import { t } from '../i18n';
 
@@ -26,12 +26,15 @@ export async function handleZoneEvent(zoneOrId: Zone | string, trigger: TriggerK
   };
 
   if (!test) {
-    const reason = getSettings().paused ? t('skipPaused') : checkConditions(rule.conditions, zone.id, trigger);
+    const reason = getSettings().paused
+      ? t('skipPaused')
+      : (checkConditions(rule.conditions, zone.id, trigger) ?? (inCooldown(zone.id, trigger) ? t('skipCooldown') : null));
     if (reason) {
       addLog({ ...entry, skippedReason: reason });
       return;
     }
     setLastRunDate(zone.id, trigger, localDateString());
+    markRun(zone.id, trigger);
   }
 
   addLog(entry);

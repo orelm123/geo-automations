@@ -6,7 +6,7 @@ import { runPendingTap } from '../lib/notifications';
 import { hhmm } from '../lib/conditions';
 import { ACTION_ICONS, ActionStatus, LogEntry } from '../lib/types';
 import { Icon, s } from '../components/ui';
-import { colors, radius, type, useThemeVersion } from '../theme';
+import { colors, onColor, radius, type, useThemeVersion } from '../theme';
 import { getLanguage, t, useLanguageVersion } from '../i18n';
 
 const STATUS: Record<ActionStatus, { key: 'logSent' | 'logWaiting' | 'logFailed' | 'logSent'; color: string; soft: string; icon: string }> = {
@@ -55,9 +55,9 @@ function Entry({ e }: { e: LogEntry }) {
             </View>
             {r.detail ? <Text style={[type.small, { marginTop: 4 }]}>{r.detail}</Text> : null}
             {r.tap && (r.status === 'waiting_tap' || r.status === 'failed') ? (
-              <Pressable onPress={() => runPendingTap(e.id, i, r.tap!)} style={[s.row, { marginTop: 8, alignSelf: 'flex-start', backgroundColor: colors.primary, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 }]}>
-                <Icon name="play" size={13} color={colors.white} />
-                <Text style={{ color: colors.white, fontWeight: '700', marginStart: 6, fontSize: 13 }}>{t('logDoItNow')}</Text>
+              <Pressable onPress={() => runPendingTap(e.id, i, r.tap!)} accessibilityRole="button" style={[s.row, { marginTop: 8, alignSelf: 'flex-start', backgroundColor: colors.primary, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 }]}>
+                <Icon name="play" size={13} color={onColor(colors.primary)} />
+                <Text style={{ color: onColor(colors.primary), fontWeight: '700', marginStart: 6, fontSize: 13 }}>{t('logDoItNow')}</Text>
               </Pressable>
             ) : null}
           </View>
@@ -87,6 +87,7 @@ export default function LogScreen() {
             log.length ? (
               <Pressable
                 hitSlop={10}
+                accessibilityRole="button"
                 onPress={() =>
                   Alert.alert(t('logClearConfirm'), undefined, [
                     { text: t('cancel'), style: 'cancel' },
@@ -105,7 +106,7 @@ export default function LogScreen() {
         keyExtractor={(e) => e.id}
         contentContainerStyle={s.content}
         stickySectionHeadersEnabled={false}
-        renderSectionHeader={({ section }) => <Text style={[type.label, { marginTop: 12, marginBottom: 10, paddingHorizontal: 4 }]}>{section.title}</Text>}
+        renderSectionHeader={({ section }) => <Text accessibilityRole="header" style={[type.label, { marginTop: 12, marginBottom: 10, paddingHorizontal: 4 }]}>{section.title}</Text>}
         renderItem={({ item }) => <Entry e={item} />}
         ListEmptyComponent={
           <View style={{ alignItems: 'center', marginTop: 60, paddingHorizontal: 30 }}>

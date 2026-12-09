@@ -1,0 +1,6 @@
+{
+  "NSContactsUsageDescription": "Geo Automations usa tus contactos para que elijas quién recibe tus mensajes.",
+  "NSLocationWhenInUseUsageDescription": "Geo Automations usa tu ubicación para colocar lugares en el mapa.",
+  "NSLocationAlwaysAndWhenInUseUsageDescription": "Geo Automations usa tu ubicación en segundo plano para ejecutar tus automatizaciones cuando llegas a un lugar o sales de él.",
+  "NSLocationAlwaysUsageDescription": "Geo Automations usa tu ubicación en segundo plano para ejecutar tus automatizaciones cuando llegas a un lugar o sales de él."
+}

@@ -46,6 +46,16 @@ function PlaceCard({ zone }: { zone: Zone }) {
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/zone/[id]', params: { id: zone.id } })}
+      accessibilityRole="button"
+      accessibilityLabel={[zone.name, zone.address].filter(Boolean).join(', ')}
+      accessibilityHint={t('a11yEditHint')}
+      // iPhone screen readers can't reach a switch inside a tappable card, so it is also offered as an action.
+      accessibilityState={{ checked: zone.enabled }}
+      accessibilityActions={[{ name: 'activate' }, { name: 'toggle', label: t('a11yZoneSwitch', { name: zone.name }) }]}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === 'toggle') toggle(!zone.enabled);
+        else router.push({ pathname: '/zone/[id]', params: { id: zone.id } });
+      }}
       style={({ pressed }) => [s.card, { opacity: zone.enabled ? (pressed ? 0.85 : 1) : 0.6 }]}
     >
       <View style={s.row}>
@@ -56,7 +66,7 @@ function PlaceCard({ zone }: { zone: Zone }) {
             {[zone.address, zone.shape && zone.shape.length > 2 ? t('shapeCustom') : formatRadius(zone.radius)].filter(Boolean).join('  ·  ')}
           </Text>
         </View>
-        <Switch value={zone.enabled} onValueChange={toggle} trackColor={{ true: colors.primary, false: colors.line }} thumbColor={colors.white} ios_backgroundColor={colors.line} />
+        <Switch accessibilityLabel={t('a11yZoneSwitch', { name: zone.name })} value={zone.enabled} onValueChange={toggle} trackColor={{ true: colors.primary, false: colors.line }} thumbColor={colors.white} ios_backgroundColor={colors.line} />
       </View>
       <TriggerLine label={t('arrive')} rule={zone.onEnter} tint={colors.arrive} soft={colors.arriveSoft} />
       <TriggerLine label={t('leave')} rule={zone.onExit} tint={colors.leave} soft={colors.leaveSoft} />
@@ -107,7 +117,7 @@ export default function HomeScreen() {
       <ScrollView scrollEnabled={!mapTouch} contentContainerStyle={[s.content, { paddingTop: insets.top + 12, paddingBottom: 120 }]}>
         <View style={[s.row, { marginBottom: 18 }]}>
           <View style={{ flex: 1 }}>
-            <Text style={type.display}>{t('homeTitle')}</Text>
+            <Text style={type.display} accessibilityRole="header">{t('homeTitle')}</Text>
             <Text style={[type.small, { marginTop: 4, fontSize: 14 }]}>{subtitle}</Text>
           </View>
           <View style={[s.row, { gap: 8 }]}>
@@ -133,7 +143,7 @@ export default function HomeScreen() {
               onTouching={setMapTouch}
             />
             {lastText ? (
-              <Pressable onPress={() => router.push('/log')} style={[s.row, { marginTop: 10, paddingHorizontal: 4 }]}>
+              <Pressable onPress={() => router.push('/log')} accessibilityRole="button" style={[s.row, { marginTop: 10, paddingHorizontal: 4 }]}>
                 <Icon name="pulse" size={16} color={colors.muted} />
                 <Text style={[type.small, { marginStart: 6, flex: 1 }]} numberOfLines={1}>
                   {t('homeLastEvent', { event: lastText })}

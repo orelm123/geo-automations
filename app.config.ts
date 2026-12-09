@@ -17,10 +17,27 @@ const config: ExpoConfig = {
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'automatic',
+  // iPhone permission texts in the other app languages.
+  locales: {
+    he: './locales/he.json',
+    ar: './locales/ar.json',
+    ru: './locales/ru.json',
+    es: './locales/es.json',
+  },
   backgroundColor: '#1E4D40',
   ios: {
     bundleIdentifier: BUNDLE_ID,
     supportsTablet: false,
+    // Reasons for the system APIs React Native and Expo use (Apple's privacy manifest).
+    // Check Apple's email after the first upload and add any reason it asks for.
+    privacyManifests: {
+      NSPrivacyAccessedAPITypes: [
+        { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults', NSPrivacyAccessedAPITypeReasons: ['CA92.1'] },
+        { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp', NSPrivacyAccessedAPITypeReasons: ['C617.1'] },
+        { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategorySystemBootTime', NSPrivacyAccessedAPITypeReasons: ['35F9.1'] },
+        { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryDiskSpace', NSPrivacyAccessedAPITypeReasons: ['E174.1'] },
+      ],
+    },
     infoPlist: {
       // Lets the app check which apps (by URL scheme) are installed for "Open app".
       LSApplicationQueriesSchemes: [
@@ -38,8 +55,14 @@ const config: ExpoConfig = {
       monochromeImage: './assets/android-icon-monochrome.png',
     },
     permissions: ['SEND_SMS'],
-    // The app only reads contacts.
-    blockedPermissions: ['android.permission.WRITE_CONTACTS'],
+    // The app only reads contacts, and doesn't need storage or "draw over other apps".
+    // (The development build still gets "draw over other apps" for its debug tools.)
+    blockedPermissions: [
+      'android.permission.WRITE_CONTACTS',
+      'android.permission.SYSTEM_ALERT_WINDOW',
+      'android.permission.READ_EXTERNAL_STORAGE',
+      'android.permission.WRITE_EXTERNAL_STORAGE',
+    ],
     predictiveBackGestureEnabled: false,
   },
   plugins: [
@@ -56,7 +79,6 @@ const config: ExpoConfig = {
     ],
     'expo-font',
     'expo-sqlite',
-    'expo-secure-store',
     'expo-localization',
     [
       'expo-contacts',
@@ -70,6 +92,10 @@ const config: ExpoConfig = {
         locationAlwaysAndWhenInUsePermission:
           'Geo Automations uses your location in the background to run your automations when you arrive at or leave a place.',
         locationWhenInUsePermission: 'Geo Automations uses your location to place zones on the map.',
+        locationAlwaysPermission:
+          'Geo Automations uses your location in the background to run your automations when you arrive at or leave a place.',
+        // The app doesn't use motion data, so it doesn't ask for it.
+        motionUsagePermission: false,
         isIosBackgroundLocationEnabled: true,
         isAndroidBackgroundLocationEnabled: true,
         isAndroidForegroundServiceEnabled: true,
