@@ -47,7 +47,7 @@ What must happen before launch:
 2. **Decide the accessibility question with a lawyer**: whether the accessibility regulations apply to you, and whether you are exempt (for example as an עוסק פטור or a very small business). Either way, get an accessibility professional to test the app with TalkBack and VoiceOver.
 3. **Have a lawyer review** the terms of use and the privacy policy (they are drafts).
 4. **Publish the privacy policy on a public web page.** Google Play, the App Store and Google sign-in all require a link, and Gmail sending needs Google's verification.
-5. **Fix the LICENSE file question** (see C-17). The repository is public and currently says it is MIT-licensed by Expo.
+5. **Finish the LICENSE change** (see C-17). LICENSE is now "All rights reserved" with a name placeholder; the repository is still public.
 
 ---
 
@@ -146,9 +146,9 @@ Status: **Fixed** = changed in this review. **Open** = needs you, a lawyer, a pr
 
 ### Intellectual property
 
-**C-17. The LICENSE file is Expo's template notice ("Copyright 650 Industries"), and the repository is public.** Open
+**C-17. The LICENSE file was Expo's template notice ("Copyright 650 Industries"), and the repository is public.** Partly fixed
 - Why it matters: it tells anyone the code is MIT-licensed by Expo, which is wrong about the owner and may grant more rights than you intend.
-- Fix: a business decision. Either replace it with your own license (open source with your name, or "all rights reserved") or make the repository private. Not changed in this review, so nothing is decided for you. **Open.**
+- Fix: LICENSE now says "Copyright (c) 2026 [OWNER FULL NAME]. All rights reserved." and package.json says `"license": "UNLICENSED"`. **Open:** put your full legal name (or company name) in LICENSE, and make the GitHub repository private, because a public repository can still be read and copied by anyone.
 
 **C-18. Third-party licenses.**
 - Every runtime dependency was checked in `node_modules`: React Native, React and Expo modules are MIT; Leaflet is BSD-2-Clause; MapLibre GL JS is BSD-3-Clause; maplibre-gl-leaflet is ISC; Ionicons is MIT; map data is ODbL (OpenStreetMap).

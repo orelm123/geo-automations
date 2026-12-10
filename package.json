@@ -1,6 +1,7 @@
 {
   "name": "geo-automations",
   "version": "1.0.0",
+  "license": "UNLICENSED",
   "main": "index.ts",
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
@@ -50,7 +51,8 @@
     "typecheck": "tsc --noEmit",
     "build:dev:android": "eas build --profile development --platform android",
     "build:dev:ios": "eas build --profile development --platform ios",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "build:preview:android": "eas build --profile preview --platform android"
   },
   "private": true
 }
